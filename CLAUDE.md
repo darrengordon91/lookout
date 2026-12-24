@@ -3,7 +3,7 @@
 Native iPhone app, SwiftUI + ARKit + RealityKit + MapKit. iOS 17+, no packages. Families explore real places. First region: Assynt.
 
 ## How it ships
-Every push to `main` is meant to be built by Xcode Cloud and sent to TestFlight (internal testers only). So `main` must always compile. If a change could not be compiled first, say so.
+Run `./ship.sh` on the Mac. It pulls `main`, builds, and uploads to TestFlight (internal testers only) with the Apple account signed in to Xcode. `main` must always compile. If a change could not be compiled first, say so.
 This repository is public. Never commit keys, passwords, personal details or anyone's location.
 
 ## Then check on the phone
