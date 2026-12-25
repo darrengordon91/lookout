@@ -74,6 +74,8 @@ struct Place: Identifiable, Hashable {
     var number: Int? = nil
     var photoRadius: Int = 250
     var story: [Page] = []
+    /// How close counts as being there, in metres
+    var reach: Double? = nil
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 }
 
@@ -91,7 +93,9 @@ enum Region {
     static var castles: [Place] = []
     static var places: [Place] { assynt + castles.filter { $0.wiki != "Ardvreck Castle" } }
 
-    static let assynt: [Place] = [
+    static let assynt: [Place] = first + Assynt.more
+
+    private static let first: [Place] = [
         Place(
             id: "ardvreck", category: .castle, name: "Ardvreck Castle", kind: "Tower house", symbol: "crown",
             latitude: 58.16645, longitude: -4.99394, gridRef: "NC 23982 23642",
@@ -204,8 +208,10 @@ enum Region {
             model: nil,
             sources: [
                 Source(title: "Scottish Geology Trust: Clachtoll walk", url: "https://geoguide.scottishgeologytrust.org/page/4236"),
-                Source(title: "Undiscovered Scotland: Clachtoll", url: "https://undiscoveredscotland.co.uk/lochinver/clachtoll/index.html")
-            ], photoRadius: 150),
+                Source(title: "Undiscovered Scotland: Clachtoll", url: "https://undiscoveredscotland.co.uk/lochinver/clachtoll/index.html"),
+                Source(title: "Te Ara: Norman McLeod", url: "https://teara.govt.nz/en/biographies/1m39/mcleod-norman"),
+                Source(title: "Gazetteer for Scotland: Norman MacLeod", url: "https://www.scottish-places.info/scotgaz/people/famousfirst1524.html")
+            ], photoRadius: 150, story: Stories.bothy),
         Place(
             id: "stoer", category: .built, name: "Stoer Head Lighthouse", kind: "Lighthouse", symbol: "light.beacon.max",
             latitude: 58.24002, longitude: -5.40257, gridRef: "NC 00370 32967",
@@ -275,7 +281,7 @@ enum Region {
                 Source(title: "Culag Community Woodland Trust", url: "https://culagwoods.org.uk/"),
                 Source(title: "Plantlife: Culag Woods walk", url: "https://www.plantlife.org.uk/wp-content/uploads/2023/04/Culag-woods-A4web2021.pdf"),
                 Source(title: "Wikipedia: Lochinver", url: "https://en.wikipedia.org/wiki/Lochinver")
-            ], photoRadius: 900)
+            ], photoRadius: 900, story: Stories.whiteshore)
     ]
 
     static let peaks: [Peak] = [

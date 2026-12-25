@@ -2,7 +2,7 @@ import MapKit
 import SwiftUI
 
 struct PlaceScreen: View {
-    let place: Place
+    @State private var place: Place
     @EnvironmentObject private var location: LocationModel
     @EnvironmentObject private var world: World
     @EnvironmentObject private var journey: Journey
@@ -15,6 +15,9 @@ struct PlaceScreen: View {
     @State private var reading = false
     @State private var writing = false
     @State private var seen: Set<String> = []
+    @State private var expanded = false
+
+    init(place: Place) { _place = State(initialValue: place) }
 
     private var photos: [Photo] { world.photos(for: place) }
 
@@ -32,11 +35,13 @@ struct PlaceScreen: View {
                         section("Good to know") { ForEach(place.facts, id: \.self) { Text($0) } }
                     }
                     section("Take care") { Text(place.care) }
+                    if let leads = Leads.all[place.id] { leadsOn(leads) }
                     sources
                 }
                 .padding(20)
             }
         }
+        .id(place.id)
         .ignoresSafeArea(edges: .top)
         .overlay(alignment: .topTrailing) {
             Button { dismiss() } label: {
@@ -44,7 +49,7 @@ struct PlaceScreen: View {
             }
             .padding(14).accessibilityLabel("Close")
         }
-        .task { await world.loadGallery(place) }
+        .task(id: place.id) { await world.loadGallery(place) }
         .fullScreenCover(isPresented: $showAR) { if let model = place.model { PlaceModelScreen(model: model) } }
         .fullScreenCover(isPresented: $show3D) { if let model = place.model { ModelViewerScreen(model: model) } }
         .fullScreenCover(isPresented: $reading) { StoryScreen(place: place, photo: photos.first?.url) }
@@ -95,7 +100,8 @@ struct PlaceScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(place.name).font(.largeTitle.weight(.bold))
             Text([place.kind, location.distanceText(to: place.coordinate)].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
-            Text(place.intro).font(.title3)
+            Text(place.intro).font(.title3).lineLimit(long && !expanded ? 4 : nil)
+            if long { Button(expanded ? "Show less" : "Read more") { withAnimation { expanded.toggle() } }.font(.headline).frame(minHeight: 36) }
             Button { journey.setVisited(place, journey.visited[place.id] == nil) } label: {
                 Label(journey.visited[place.id].map { "You were here on \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "I've been here",
                       systemImage: journey.visited[place.id] == nil ? "circle" : "checkmark.circle.fill")
@@ -127,6 +133,39 @@ struct PlaceScreen: View {
             }
             Text(model.evidence).font(.footnote).foregroundStyle(.secondary)
         }
+    }
+
+    /// Castle introductions borrowed from Wikipedia can run on
+    private var long: Bool { place.story.isEmpty && place.intro.count > 220 }
+
+    private func leadsOn(_ leads: [Lead]) -> some View {
+        section("Where this leads") {
+            ForEach(leads) { lead in
+                if let next = lead.place {
+                    Button { go(next) } label: {
+                        HStack(spacing: 14) {
+                            PlacePhoto(url: world.photos(for: next).first?.url).frame(width: 92, height: 72).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(lead.why).font(.headline).multilineTextAlignment(.leading)
+                                Text(next.name).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func go(_ next: Place) {
+        current = 0
+        then = false
+        expanded = false
+        seen = []
+        withAnimation(.easeInOut(duration: 0.3)) { place = next }
     }
 
     private var lookFor: some View {

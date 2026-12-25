@@ -32,7 +32,7 @@ final class World: ObservableObject {
         guard !loading else { return }
         loading = true
         defer { loading = false }
-        let missing = Castles.all.map(\.wiki).filter { entries[$0] == nil }
+        let missing = (Region.assynt.compactMap(\.wiki).filter { $0 != "Ardvreck Castle" } + Castles.all.map(\.wiki)).filter { entries[$0] == nil }
         for start in stride(from: 0, to: missing.count, by: 20) {
             let batch = Array(missing[start..<min(start + 20, missing.count)])
             if let found = try? await Wiki.entries(for: batch) {
@@ -134,9 +134,11 @@ enum Wiki {
             #if DEBUG
             print("CASTLE \(title) > \(page.title):", (page.coordinates ?? []).map { "\($0.lat),\($0.lon) \($0.primary ?? false)" }.joined(separator: " | "))
             #endif
-            guard let point = page.coordinates?.first(where: { $0.primary == true }) ?? page.coordinates?.first else { continue }
+            let point = page.coordinates?.first(where: { $0.primary == true }) ?? page.coordinates?.first
+            // Castles need a position. Assynt places already have one, and only borrow the photo.
+            if point == nil, Castles.all.contains(where: { $0.wiki == title }) { continue }
             let photo = page.pageimage.flatMap { credits[$0.replacingOccurrences(of: "_", with: " ")] }
-            result[title] = World.Entry(latitude: point.lat, longitude: point.lon, intro: tidy(page.extract ?? ""), page: page.fullurl, photo: photo)
+            result[title] = World.Entry(latitude: point?.lat ?? 0, longitude: point?.lon ?? 0, intro: tidy(page.extract ?? ""), page: page.fullurl, photo: photo)
         }
         return result
     }

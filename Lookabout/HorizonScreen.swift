@@ -111,7 +111,7 @@ final class HorizonModel: ObservableObject {
             list.append(Target(id: id, name: name, detail: detail, bearing: Self.bearing(here.coordinate, c), elevation: elevation, distance: distance))
         }
         Region.peaks.forEach { add($0.id, $0.name, $0.height, $0.coordinate) }
-        Region.places.forEach { add($0.id, $0.name, nil, $0.coordinate) }
+        Region.places.filter { $0.category != .hill }.forEach { add($0.id, $0.name, nil, $0.coordinate) }
         targets = list.sorted { $0.distance < $1.distance }
         nearby = list.count
     }

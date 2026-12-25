@@ -8,12 +8,12 @@ struct CollectionScreen: View {
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var location: LocationModel
     @Environment(\.dismiss) private var dismiss
-    @State private var category: Category = .castle
+    @State private var category: Category?
 
     private var missing: [String] { Castles.all.filter { $0.number != 1 && world.entries[$0.wiki] == nil }.map(\.name) }
 
     private var places: [Place] {
-        let list = Region.places.filter { $0.category == category }
+        let list = category == nil ? Region.assynt : Region.places.filter { $0.category == category }
         guard let here = location.location else { return list.sorted { ($0.number ?? 999) < ($1.number ?? 999) } }
         return list.sorted { distance($0, here) < distance($1, here) }
     }
@@ -23,7 +23,8 @@ struct CollectionScreen: View {
             List {
                 Section {
                     Picker("Show", selection: $category) {
-                        ForEach(Category.allCases.filter { $0 != .hill }) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                        Label("All of Assynt", systemImage: "map").tag(Category?.none)
+                        ForEach(Category.allCases) { Label($0.rawValue, systemImage: $0.symbol).tag(Category?.some($0)) }
                     }
                     let found = places.filter { journey.visited[$0.id] != nil }.count
                     VStack(alignment: .leading, spacing: 8) {
@@ -62,7 +63,7 @@ struct CollectionScreen: View {
                 .saturation(been ? 1 : 0.35)
             VStack(alignment: .leading, spacing: 3) {
                 Text(place.name).font(.headline)
-                Text([place.number.map { "No. \($0)" }, location.distanceText(to: place.coordinate) ?? place.kind].compactMap { $0 }.joined(separator: ", "))
+                Text([category == .castle ? place.number.map { "No. \($0)" } : nil, location.distanceText(to: place.coordinate) ?? place.kind].compactMap { $0 }.joined(separator: ", "))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()

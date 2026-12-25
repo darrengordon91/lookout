@@ -42,7 +42,7 @@ final class Journey: ObservableObject {
             }
         }
         for place in Region.places where visited[place.id] == nil {
-            if location.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)) < (place.category == .castle ? 140 : 90) {
+            if location.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)) < (place.reach ?? (place.category == .castle ? 140 : 90)) {
                 visited[place.id] = Date()
                 arrived = place
                 if following == place.id { following = nil }

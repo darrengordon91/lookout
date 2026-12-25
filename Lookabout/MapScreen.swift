@@ -16,6 +16,8 @@ struct MapScreen: View {
     @State private var showNotebook = false
     @State private var showCollection = false
     @State private var far = false
+    @State private var flying = false
+    @State private var landed: Place?
 
     // Low over the coast at Clachtoll, looking inland to the hills
     private static let opening = MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 58.1895, longitude: -5.3340), distance: 4300, heading: 118, pitch: 75)
@@ -36,7 +38,7 @@ struct MapScreen: View {
                 .tag(place.id)
             }
             if category == nil || category == .hill {
-                ForEach(Region.peaks) { peak in
+                ForEach(Region.peaks.filter { peak in !Region.assynt.contains { $0.id == peak.id } }) { peak in
                     Annotation("\(peak.name) \(Int(peak.height)) m", coordinate: peak.coordinate, anchor: .bottom) {
                         Image(systemName: "triangle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2)
                     }
@@ -53,7 +55,7 @@ struct MapScreen: View {
         .safeAreaInset(edge: .top) { categories }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                if let card { placeCard(card) } else if let target = journey.target { followBar(target) }
+                if let card { placeCard(card) } else if let target = journey.target { followBar(target) } else if category == nil || category == .hill { flightButton }
                 bar
             }
             .padding(.horizontal, 14)
@@ -73,13 +75,14 @@ struct MapScreen: View {
         .sheet(isPresented: $showNotebook) { NotebookScreen() }
         .sheet(item: $journey.arrived) { ArrivedScreen(place: $0) }
         .fullScreenCover(isPresented: $showHorizon) { HorizonScreen() }
+        .fullScreenCover(isPresented: $flying, onDismiss: { open = landed; landed = nil }) { FlightScreen { landed = $0 } }
     }
 
     private func select(_ id: String?) {
         guard let id else { return }
         if let place = Region.places.first(where: { $0.id == id }) {
             withAnimation(.snappy) { card = place }
-            fly(to: place.coordinate, distance: place.category == .rock ? 900 : 1100)
+            fly(to: place.coordinate, distance: place.category == .hill ? 6000 : (place.reach ?? 0) > 500 ? 4000 : place.category == .rock ? 900 : 1100)
             Task { await world.loadGallery(place) }
         } else if let peak = Region.peaks.first(where: { "peak-" + $0.id == id }) {
             withAnimation(.snappy) { card = nil }
@@ -173,6 +176,23 @@ struct MapScreen: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private var flightButton: some View {
+        Button { flying = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "play.fill").font(.title3).frame(width: 46, height: 46).background(.white.opacity(0.18), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Fly through Assynt").font(.headline)
+                    Text("Three billion years in three minutes").font(.subheadline).opacity(0.85)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(14)
+            .background(Color("StoryColour"), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private var bar: some View {
