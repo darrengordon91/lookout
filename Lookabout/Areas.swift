@@ -1,7 +1,7 @@
 import CoreLocation
 import SwiftUI
 
-/// Parts of the map. Level 0 covers Scotland, level 1 covers Assynt.
+/// Parts of the map. Level 0 covers Scotland, level 1 covers Assynt and the valleys round Peebles.
 /// Coasts and council lines come from open boundary data. The lines inside Assynt are ours.
 struct Area: Identifiable, Decodable {
     let id: String
@@ -21,7 +21,7 @@ struct Area: Identifiable, Decodable {
     var shapes: [[CLLocationCoordinate2D]] { rings.map { $0.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } } }
 
     var places: [Place] {
-        level == 1 ? Region.assynt.filter { Within.area[$0.id] == id }
+        level == 1 ? Region.local.filter { Within.area[$0.id] == id }
                    : Region.places.filter { $0.kind.hasSuffix(id) || (id == "Highlands" && $0.id == "ardvreck") }
     }
 

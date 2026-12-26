@@ -35,7 +35,7 @@ final class World: ObservableObject {
         guard !loading else { return }
         loading = true
         defer { loading = false }
-        let missing = (Region.assynt.compactMap(\.wiki).filter { $0 != "Ardvreck Castle" } + Finds.all.filter { !$0.searched }.map(\.look) + Castles.all.map(\.wiki) + Wider.all.map(\.wiki)).filter { entries[$0] == nil }
+        let missing = (Region.local.compactMap(\.wiki).filter { $0 != "Ardvreck Castle" } + Finds.all.filter { !$0.searched }.map(\.look) + Castles.all.map(\.wiki) + Wider.all.map(\.wiki)).filter { entries[$0] == nil }
         for start in stride(from: 0, to: missing.count, by: 20) {
             let batch = Array(missing[start..<min(start + 20, missing.count)])
             if let found = try? await Wiki.entries(for: batch) {
@@ -49,8 +49,8 @@ final class World: ObservableObject {
         print("ROUGH", rough.map { "\($0.key) \($0.value.latitude),\($0.value.longitude)" }.sorted().joined(separator: "; "))
         #endif
         for find in Finds.all where find.searched { await loadFind(find) }
-        // Keep the first region ready for no signal
-        for place in Region.assynt {
+        // Keep the places we know best ready for no signal
+        for place in Region.local {
             await loadGallery(place)
             for photo in photos(for: place).prefix(3) { _ = await PhotoStore.data(for: photo.url) }
         }
@@ -85,7 +85,7 @@ final class World: ObservableObject {
 
     @MainActor func loadFind(_ find: Find) async {
         guard find.searched, galleries["find-" + find.id]?.isEmpty ?? true else { return }
-        for words in find.look.components(separatedBy: " | ") + [find.name] {
+        for words in find.look.components(separatedBy: " | ") + (find.set == .secret ? [] : [find.name]) {
             if let found = try? await Wiki.photos(searching: words), !found.isEmpty { galleries["find-" + find.id] = found; save(); return }
         }
     }
@@ -146,7 +146,7 @@ enum Wiki {
         parts.queryItems = (["action": "query", "format": "json", "formatversion": "2"].merging(items) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.5 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.6 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await URLSession.shared.data(for: request)
         return try JSONDecoder().decode(Reply.self, from: data)
     }
@@ -255,7 +255,7 @@ enum PhotoStore {
         let file = folder.appending(path: name)
         if let data = try? Data(contentsOf: file) { return data }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.5 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.6 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         guard let (data, reply) = try? await URLSession.shared.data(for: request), (reply as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         try? data.write(to: file)
         return data

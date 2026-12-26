@@ -90,13 +90,15 @@ struct Peak: Identifiable, Hashable {
 enum Region {
     /// Filled in once their positions have been looked up.
     static var castles: [Place] = []
-    static var places: [Place] { assynt + castles.filter { $0.wiki != "Ardvreck Castle" } + wider + beaches }
+    static var places: [Place] { local + castles.filter { $0.wiki != "Ardvreck Castle" } + wider + beaches }
     /// Bird places and gardens, once looked up
     static var wider: [Place] = []
     /// Beaches seen so far, and any you saved or stood on
     static var beaches: [Place] = []
 
     static let assynt: [Place] = first + Assynt.more
+    /// Everywhere we have written up ourselves
+    static let local: [Place] = assynt + tweed
 
     private static let first: [Place] = [
         Place(

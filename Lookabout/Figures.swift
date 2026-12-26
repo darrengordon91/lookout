@@ -8,6 +8,15 @@ struct Figure: Hashable, Identifiable {
 
 enum Figures {
     static let all: [String: [Figure]] = [
+        "polishmap": [Figure(value: "50 m", label: "Long"), Figure(value: "6", label: "Summers to build"), Figure(value: "5x", label: "Taller hills")],
+        "merlin": [Figure(value: "3", label: "Ways he died"), Figure(value: "1603", label: "The rhyme came true"), Figure(value: "2022", label: "They dug here")],
+        "tinnis": [Figure(value: "1,400", label: "Years ago"), Figure(value: "2022", label: "The dig")],
+        "viaduct": [Figure(value: "8", label: "Slanted arches"), Figure(value: "1864", label: "First train"), Figure(value: "10 m", label: "Above the river")],
+        "tunnel": [Figure(value: "616 m", label: "Long"), Figure(value: "0", label: "Lights")],
+        "crosskirk": [Figure(value: "1261", label: "The cross was found"), Figure(value: "1924", label: "They dug again")],
+        "lynefort": [Figure(value: "1,900", label: "Years old, nearly"), Figure(value: "A few", label: "Years they stayed")],
+        "lynekirk": [Figure(value: "1712", label: "The carved stone"), Figure(value: "1100s", label: "First church here")],
+        "cheesewell": [Figure(value: "5 miles", label: "There and back"), Figure(value: "1965", label: "The carved stones")],
         "ardvreck": [Figure(value: "1500", label: "Built around"), Figure(value: "4", label: "Floors"), Figure(value: "14 days", label: "The siege")],
         "broch": [Figure(value: "2,000", label: "Years old"), Figure(value: "4 m", label: "Thick walls"), Figure(value: "2017", label: "Uncovered")],
         "split": [Figure(value: "2", label: "Kinds of rock"), Figure(value: "3 billion", label: "Years, the grey one")],
@@ -29,6 +38,8 @@ enum Figures {
 /// Which part of Assynt each place is in
 enum Within {
     static let area: [String: String] = [
+        "polishmap": "eddleston", "stobo": "merlin", "altarstone": "merlin", "tinnis": "merlin", "merlin": "merlin", "viaduct": "peebles", "tunnel": "peebles",
+        "crosskirk": "peebles", "lynefort": "lyne", "lynekirk": "lyne", "cheesewell": "traquair",
         "ardvreck": "inchnadamph",
         "broch": "stoer",
         "split": "stoer",

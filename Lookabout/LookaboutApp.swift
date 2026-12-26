@@ -23,14 +23,22 @@ struct LookaboutApp: App {
 struct Tabs: View {
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var location: LocationModel
+    @EnvironmentObject private var world: World
 
     var body: some View {
         TabView(selection: $journey.tab) {
+            AdventuresScreen().tabItem { Label("Today", systemImage: "signpost.right") }.tag(Journey.Tab.adventures)
             MapScreen().tabItem { Label("Map", systemImage: "map") }.tag(Journey.Tab.map)
-            AdventuresScreen().tabItem { Label("Adventures", systemImage: "signpost.right") }.tag(Journey.Tab.adventures)
+            LogScreen().tabItem { Label("Log", systemImage: "book.closed") }.tag(Journey.Tab.log)
             CollectionsScreen().tabItem { Label("Collection", systemImage: "square.grid.2x2") }.tag(Journey.Tab.collection)
         }
-        .onAppear { location.moved = { [journey] in journey.moved(to: $0) } }
+        .onAppear {
+            location.moved = { [journey] in journey.moved(to: $0) }
+            if journey.welcomed { location.start() }
+        }
+        .onChange(of: journey.welcomed) { _, done in if done { location.start() } }
+        .task { await world.load(); journey.light() }
+        .sheet(item: $journey.arrived) { ArrivedScreen(place: $0) }
         .fullScreenCover(isPresented: Binding(get: { !journey.welcomed }, set: { _ in })) { WelcomeScreen() }
     }
 }

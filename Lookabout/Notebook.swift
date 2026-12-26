@@ -41,7 +41,7 @@ struct NotebookScreen: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(Region.places.first { $0.id == entry.placeID }?.name ?? "Somewhere").font(.headline)
                                 Text(entry.date.formatted(date: .long, time: .omitted)).font(.subheadline).foregroundStyle(.secondary)
-                                if let image = picture(entry) {
+                                if let image = Self.picture(entry) {
                                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 260).accessibilityLabel("Drawing")
                                 }
                                 if !entry.words.isEmpty { Text(entry.words) }
@@ -58,7 +58,7 @@ struct NotebookScreen: View {
         }
     }
 
-    private func picture(_ entry: Entry) -> UIImage? {
+    static func picture(_ entry: Entry) -> UIImage? {
         guard let drawing = try? PKDrawing(data: entry.drawing), !drawing.bounds.isEmpty else { return nil }
         var image: UIImage?
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent {

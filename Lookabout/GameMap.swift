@@ -16,6 +16,8 @@ struct Pin: Equatable {
     var hidden = false
     /// Part of what you are doing today
     var wanted = false
+    /// Which stop it is on a day out
+    var stop: Int? = nil
 }
 
 /// What the map shows at each height. Far out it is regions, close in it is names.
@@ -366,7 +368,7 @@ final class PinView: MKAnnotationView {
             } else {
                 switch height {
                 case .country: side = pin.saved ? 18 : 6; body.isHidden = !strong && !pin.visited
-                case .region: side = pin.saved ? 22 : strong ? 11 : 8
+                case .region: side = pin.stop != nil ? 24 : pin.saved ? 22 : strong ? 11 : 8
                 case .local: side = strong ? 28 : 22
                 case .close: side = 38
                 }
@@ -377,17 +379,24 @@ final class PinView: MKAnnotationView {
                 if side >= 18 {
                     let glyph = UIImage.SymbolConfiguration(pointSize: side * 0.42, weight: .semibold)
                     icon.image = UIImage(systemName: pin.saved && !pin.visited ? "bookmark.fill" : pin.symbol, withConfiguration: glyph)
+                    if let stop = pin.stop { icon.image = Self.number(stop, side: side) }
                     icon.tintColor = filled ? paper : ink
                     icon.contentMode = .center
                     icon.frame = CGRect(x: 0, y: 0, width: side, height: side)
                 }
-                if height == .close || (height == .local && strong) { words = pin.name }
-                displayPriority = .init(rawValue: pin.saved ? 950 : pin.wanted ? 850 : pin.visited ? 700 : 520)
+                if height == .close || (height == .local && strong && pin.stop == nil) { words = pin.name }
+                displayPriority = pin.stop != nil ? .required : .init(rawValue: pin.saved ? 950 : pin.wanted ? 850 : pin.visited ? 700 : 520)
                 zPriority = pin.saved ? .max : .defaultUnselected
             }
         }
         disc.layer.cornerRadius = side / 2
         lay(top: CGSize(width: side, height: side), words: words, size: size, ink: ink, paper: paper)
+    }
+
+    private static func number(_ stop: Int, side: CGFloat) -> UIImage {
+        let words = NSAttributedString(string: "\(stop)", attributes: [.font: UIFont.systemFont(ofSize: side * 0.55, weight: .bold), .foregroundColor: UIColor.black])
+        let size = words.size()
+        return UIGraphicsImageRenderer(size: size).image { _ in words.draw(at: .zero) }.withRenderingMode(.alwaysTemplate)
     }
 
     private func lay(top: CGSize, words: String?, size: CGFloat, ink: UIColor, paper: UIColor) {

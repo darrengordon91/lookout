@@ -35,6 +35,8 @@ S=(54.5,-8.8,60.95,-0.6)
 level(5,*S,9); level(6,*S,7); level(7,*S,5); level(8,*S,3.4)
 A=(57.98,-5.50,58.32,-4.72)
 level(9,57.6,-5.9,58.7,-4.2,2.6); level(10,*A,2.1); level(11,*A,1.7)
+B=(55.42,-3.62,55.80,-2.90)  # round Peebles
+level(9,55.2,-4.0,56.0,-2.5,2.6); level(10,*B,2.1); level(11,*B,1.7)
 idx={};o=0;blob=b''
 for k,v in out.items(): idx[k]=[o,len(v)];o+=len(v);blob+=v
 j=json.dumps(idx,separators=(',',':')).encode(); open('shade.bin','wb').write(struct.pack('<I',len(j))+j+blob); print(os.path.getsize('shade.bin')/1e6)

@@ -28,6 +28,8 @@ enum Backdrop: Hashable {
     /// Pull right out, and draw where they went
     case voyage([Spot], centre: Spot, distance: Double)
     case photo(Int)
+    /// The photo of something you can collect here
+    case find(String)
     case relief(Pose, then: Pose?)
     case model(Pose, then: Pose?)
     /// Things side by side, drawn to one scale
@@ -49,6 +51,27 @@ enum Tell {
 
     private static let west: Float = -1.83
     private static let chosen: [String: [Backdrop]] = [
+        "polishmap": [
+            .ground(Spot(latitude: 55.71219, longitude: -3.2169), distance: 420, heading: 20, pitch: 50),
+            .voyage([Spot(latitude: 50.06, longitude: 19.94), Spot(latitude: 55.712, longitude: -3.217)], centre: Spot(latitude: 53.5, longitude: 8), distance: 3_600_000),
+            .bars([Bar(value: 5, figure: "5", label: "Hills on the map"), Bar(value: 1, figure: "1", label: "How tall they should be")]),
+            .photo(0)
+        ],
+        "stobo": [.photo(0), .find("jougs"), .find("merlinglass")],
+        "lynekirk": [.find("adam"), .photo(0)],
+        "viaduct": [.photo(0), .ground(Spot(latitude: 55.64921, longitude: -3.22061), distance: 700, heading: 200, pitch: 66)],
+        "tunnel": [.photo(0), .find("darkest")],
+        "crosskirk": [
+            .photo(0),
+            .voyage([Spot(latitude: 36.26, longitude: 29.98), Spot(latitude: 55.654, longitude: -3.193)], centre: Spot(latitude: 47, longitude: 14), distance: 7_000_000),
+            .photo(1)
+        ],
+        "merlin": [
+            .ground(Spot(latitude: 55.59666, longitude: -3.37567), distance: 3200, heading: 150, pitch: 70),
+            .ground(Spot(latitude: 55.59666, longitude: -3.37567), distance: 900, heading: 60, pitch: 62),
+            .ground(Spot(latitude: 55.59666, longitude: -3.37567), distance: 1800, heading: 300, pitch: 66),
+            .photo(1)
+        ],
         "ardvreck": [
             .ground(Spot(latitude: 58.16645, longitude: -4.99394), distance: 2600, heading: 110, pitch: 70),
             .photo(1),

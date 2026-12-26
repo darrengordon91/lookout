@@ -65,8 +65,8 @@ final class Journey: ObservableObject {
     private var last: CLLocation?
     private var inside: [String: Set<Patch>] = [:]
     @Published var following: String?
-    enum Tab { case map, adventures, collection }
-    @Published var tab = Tab.map
+    enum Tab { case adventures, map, log, collection }
+    @Published var tab = Tab.adventures
     /// The kind of day you picked
     @Published var adventure: String? { didSet { UserDefaults.standard.set(adventure, forKey: "adventure") } }
     @Published var party: Party { didSet { UserDefaults.standard.set(party.rawValue, forKey: "party") } }

@@ -55,12 +55,10 @@ struct MapScreen: View {
                 if !placed, location.location == nil, let adventure { frame(adventure) }
             }
             .onChange(of: journey.welcomed) { _, done in if done { location.start() } }
-            .task { await world.load(); journey.light() }
             .sensoryFeedback(.success, trigger: journey.visited.count)
             .sensoryFeedback(.impact(weight: .light), trigger: journey.cleared.count)
             .sensoryFeedback(.selection, trigger: area?.id)
             .fullScreenCover(item: $open) { PlacePages(place: $0) }
-            .sheet(item: $journey.arrived) { ArrivedScreen(place: $0) }
             .sheet(isPresented: $searching) { SearchScreen(pick: goTo) { town in driver.follows = false; placed = true; card = nil; driver.fly(to: town, distance: 16_000) } }
             .sheet(isPresented: $spotting) { SpotScreen() }
             .sheet(item: $photo) { FindScreen(find: $0) }
@@ -77,7 +75,8 @@ struct MapScreen: View {
             if today != nil, !wanted.contains(place.id), !saved { return nil }
             return Pin(id: place.id, name: place.name, symbol: place.symbol, latitude: place.latitude, longitude: place.longitude,
                        kind: Hills.find(place.id) == nil ? .place : .hill, visited: visited, saved: saved,
-                       hidden: journey.misty && !visited && !journey.isClear(place.coordinate), wanted: wanted.contains(place.id) || card?.id == place.id || journey.following == place.id)
+                       hidden: journey.misty && !visited && !journey.isClear(place.coordinate), wanted: wanted.contains(place.id) || card?.id == place.id || journey.following == place.id,
+                       stop: (today?.trip?.stops.firstIndex(of: place.id)).map { $0 + 1 })
         }
         list += Areas.all.map { Pin(id: "area-" + $0.id, name: $0.name, symbol: "", latitude: $0.label.latitude, longitude: $0.label.longitude, kind: .area(level: $0.level)) }
         list += journey.foundAt.compactMap { id, spot in
@@ -186,7 +185,7 @@ struct MapScreen: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         chip("Everything", on: journey.adventure == nil) { journey.adventure = nil }
-                        ForEach(Adventures.all(for: journey.party)) { item in
+                        ForEach((adventure?.trip == nil ? [] : [adventure].compactMap { $0 }) + Adventures.all(for: journey.party)) { item in
                             chip(item.short, on: journey.adventure == item.id) { journey.adventure = journey.adventure == item.id ? nil : item.id }.id(item.id)
                         }
                     }
@@ -236,7 +235,7 @@ struct MapScreen: View {
     @ViewBuilder private var nextBar: some View {
         let left = (adventure?.places ?? Region.places).filter { journey.visited[$0.id] == nil }
         let from = location.location ?? centre.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
-        let next = from.flatMap { here in left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) } } ?? left.first
+        let next = adventure?.trip != nil ? left.first : from.flatMap { here in left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) } } ?? left.first
         if let next {
             Button { goTo(next) } label: {
                 HStack(spacing: 14) {
@@ -322,18 +321,31 @@ struct ArrivedScreen: View {
     @EnvironmentObject private var journey: Journey
     @Environment(\.dismiss) private var dismiss
 
+    /// What is left of the day out you are on
+    private var stops: [Place] {
+        guard let day = Adventures.find(journey.adventure), day.trip != nil, day.places.contains(where: { $0.id == place.id }) else { return [] }
+        return day.places
+    }
+    private var after: Place? {
+        let at = stops.firstIndex { $0.id == place.id } ?? 0
+        return (stops.dropFirst(at + 1) + stops.prefix(at)).first { journey.visited[$0.id] == nil }
+    }
+    private var finished: Bool { !stops.isEmpty && after == nil }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PlacePhoto(url: world.photos(for: place).first?.url).frame(height: 230)
+                Group { if let photo = world.photos(for: place).first { PlacePhoto(url: photo.url) } else { FromAbove(place: place) } }.frame(height: 230)
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("You're here").font(.headline).foregroundStyle(Paper.quiet)
                         Text(place.name).font(.scaled(36, .bold))
                         Text("The mist has gone for \(Int(place.sight / 1000)) km around.").font(.title3)
                     }
+                    if finished, let trip = Adventures.find(journey.adventure) { Text("That's all of \(trip.title). It's in your log.").font(.title3.weight(.semibold)) }
                     FindsRow(finds: Finds.at(place.id), title: journey.party == .kids ? "Who finds one first?" : "Look for these")
                     if !place.story.isEmpty { Button { telling = true } label: { Label("Start the story", systemImage: "play.fill") }.buttonStyle(SolidButton()) }
+                    if let after { Button { journey.following = after.id; journey.tab = .map; dismiss() } label: { Label("Next: \(after.name)", systemImage: "location.north") }.buttonStyle(QuietButton()) }
                     Button("Go and look") { dismiss() }.buttonStyle(QuietButton())
                 }
                 .padding(.horizontal, 20)

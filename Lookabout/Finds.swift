@@ -11,7 +11,7 @@ struct Find: Identifiable, Hashable {
     let look: String
     let places: [String]
     /// Rocks and castle parts have no one article with a good picture, so those photos are searched for
-    var searched: Bool { self.set == .rock || look.contains(" | ") }
+    var searched: Bool { self.set == .rock || self.set == .secret || look.contains(" | ") }
     /// The months it is about. Empty means all year.
     var months: ClosedRange<Int>? { Finds.months[id] }
     var isAbout: Bool {
@@ -22,7 +22,7 @@ struct Find: Identifiable, Hashable {
 }
 
 enum FindSet: String, CaseIterable, Identifiable {
-    case rock = "Rocks", bird = "Birds", animal = "Animals", plant = "Plants", castle = "Castle parts", shore = "Beach finds"
+    case secret = "Secrets", rock = "Rocks", bird = "Birds", animal = "Animals", plant = "Plants", castle = "Castle parts", shore = "Beach finds"
     var id: String { rawValue }
     var finds: [Find] { Finds.all.filter { $0.set == self } }
 }
@@ -51,7 +51,50 @@ enum Finds {
         "puffin": 4...7, "gannet": 3...10, "osprey": 4...8, "barnacle": 10...16, "snowdrop": 1...3, "primrose": 3...5, "bluebell": 4...6, "thrift": 4...7, "harebell": 7...9
     ]
 
-    static let all: [Find] = rocks + birds + animals + plants + castleParts + shore
+    static let all: [Find] = secrets + rocks + birds + animals + plants + castleParts + shore
+
+    /// One of a kind. Each is in one place only. Better no photo than a photo of something else.
+    private static let secrets: [Find] = [
+        Find(id: "home", set: .secret, name: "Where you live", note: "On the giant map",
+             text: "Start at the coast you know best and work your way in. Take a photo of the spot.",
+             look: "Great Polish Map of Scotland | Mapa Scotland", places: ["polishmap"]),
+        Find(id: "highest", set: .secret, name: "The highest hill", note: "On the giant map",
+             text: "Ben Nevis is on the west side, about half way up. It's five times too tall here, so it should stand out.",
+             look: "Great Polish Map of Scotland Barony | Great Polish Map of Scotland", places: ["polishmap"]),
+        Find(id: "merlinglass", set: .secret, name: "Merlin in glass", note: "Inside Stobo Kirk",
+             text: "Two men in one coloured window. One has a saint's halo. The other is the wild man of the woods.",
+             look: "Merlin Kentigern Stobo Kirk | Stobo Kirk window", places: ["stobo"]),
+        Find(id: "jougs", set: .secret, name: "The iron collar", note: "In the porch at Stobo Kirk",
+             text: "It's called the jougs. Think about how cold it would be in December.",
+             look: "Jougs Stobo Kirk | Jougs", places: ["stobo"]),
+        Find(id: "scratches", set: .secret, name: "The hare's scratches", note: "On top of the Altar Stone",
+             text: "Long marks across the top of the rock. A grown-up may need to lift you.",
+             look: "Altar Stone Altarstone Farm | Altarstone Farm boulder", places: ["altarstone"]),
+        Find(id: "twowaters", set: .secret, name: "Where the waters meet", note: "Near Merlin's Grave",
+             text: "The little burn runs into the Tweed near here. Look for it from the bank.",
+             look: "Powsail Burn Drumelzier | Drumelzier Burn Tweed", places: ["merlin"]),
+        Find(id: "twist", set: .secret, name: "The twisted arch", note: "Under Neidpath Viaduct",
+             text: "Stand below an arch and look up. The rows of stone turn like a screw.",
+             look: "Neidpath Viaduct arch | Neidpath Viaduct", places: ["viaduct"]),
+        Find(id: "darkest", set: .secret, name: "The darkest part", note: "Inside Neidpath Tunnel",
+             text: "Where you can't see either end. Torches off, and count to ten. This one doesn't need a photo.",
+             look: "Neidpath Tunnel portal | Neidpath railway tunnel", places: ["tunnel"]),
+        Find(id: "door", set: .secret, name: "The door with a date", note: "At Cross Kirk",
+             text: "Look over a doorway at the east end. Somebody carved 1656 above it.",
+             look: "Cross Kirk Peebles", places: ["crosskirk"]),
+        Find(id: "ditch", set: .secret, name: "A Roman ditch", note: "At Lyne Roman Fort",
+             text: "Long, straight dips in the grass. March the whole way round and count your steps.",
+             look: "Lyne Roman Fort | Lyne fort Peebles", places: ["lynefort"]),
+        Find(id: "adam", set: .secret, name: "Adam and Eve", note: "In the churchyard at Lyne",
+             text: "Two people, a tree and a snake. It's at the east end of the churchyard.",
+             look: "Lyne Kirk Adam Eve | Lyne Kirk gravestone", places: ["lynekirk"]),
+        Find(id: "thistlestone", set: .secret, name: "The thistle stone", note: "At the Cheese Well",
+             text: "There are two carved stones by the spring. Only one has a thistle.",
+             look: "Cheese Well Minch Moor | Cheese Well Traquair", places: ["cheesewell"]),
+        Find(id: "heathercircles", set: .secret, name: "Circles in the heather", note: "On the way up Minch Moor",
+             text: "Find the sculpture called Point of Resolution, then look through it at the circles on the hillside.",
+             look: "Point of Resolution Minch Moor | Resolution Point heather", places: ["cheesewell"])
+    ]
 
     private static let rocks: [Find] = [
         Find(id: "gneiss", set: .rock, name: "Lewisian gneiss", note: "Three billion years old",

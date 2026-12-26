@@ -1,7 +1,14 @@
 import CoreLocation
 import SwiftUI
 
-/// The kind of day you want. Pick one and the map shows only that.
+/// What a day out needs, and where it stops.
+struct Trip: Hashable {
+    let stops: [String]
+    let time: String
+    let far: String
+    let bring: String
+}
+
 struct Adventure: Identifiable, Hashable {
     let id: String
     let title: String
@@ -12,9 +19,12 @@ struct Adventure: Identifiable, Hashable {
     /// A place, or a find, whose photo goes on the front
     let cover: String
     let sets: [FindSet]
+    /// Set for a day out with stops in order. Without it, this is a kind of day.
+    var trip: Trip? = nil
 
     var places: [Place] {
-        switch id {
+        if let trip { return trip.stops.compactMap { stop in Region.places.first { $0.id == stop } } }
+        return switch id {
         case "castles": Region.places.filter { $0.category == .castle }
         case "mountains": Region.assynt.filter { $0.category == .hill }.sorted { (Hills.find($0.id)?.height ?? 0) > (Hills.find($1.id)?.height ?? 0) }
         case "shore": stops + Region.places.filter { $0.category == .beach }
@@ -23,12 +33,12 @@ struct Adventure: Identifiable, Hashable {
         default: stops
         }
     }
-    private var stops: [Place] { (Adventures.stops[id] ?? []).compactMap { stop in Region.assynt.first { $0.id == stop } } }
-    var finds: [Find] { sets.flatMap(\.finds) }
+    private var stops: [Place] { (Adventures.stops[id] ?? []).compactMap { stop in Region.local.first { $0.id == stop } } }
+    var finds: [Find] { trip.map { trip in Finds.all.filter { !Set($0.places).isDisjoint(with: trip.stops) && $0.set == .secret } } ?? sets.flatMap(\.finds) }
 }
 
 enum Adventures {
-    static func find(_ id: String?) -> Adventure? { all.first { $0.id == id } }
+    static func find(_ id: String?) -> Adventure? { (Outings.all + all).first { $0.id == id } }
 
     static func all(for party: Party) -> [Adventure] { party.order.compactMap(find) }
 
@@ -52,7 +62,7 @@ enum Adventures {
                   intro: "They will probably see you first. Early and late are best.",
                   symbol: "pawprint", cover: "find-otter", sets: [.animal]),
         Adventure(id: "past", title: "People who were here", short: "People", line: "A siege, a secret and a house that burned.",
-                  intro: "Eight places where something happened. Each one has a story to hear while you stand in it.",
+                  intro: "Places where something happened. Each one has a story to hear while you stand in it.",
                   symbol: "figure.walk", cover: "calda", sets: []),
         Adventure(id: "rocks", title: "Three billion years", short: "Rocks", line: "Nine rocks, and the arguments about them.",
                   intro: "The oldest rock in Britain is here, and you can put your hand on it. Collect all nine.",
@@ -63,7 +73,7 @@ enum Adventures {
         "shore": ["hermit", "split", "broch", "whiteshore"],
         "birds": ["stoer", "oldman"],
         "flowers": ["bonecaves", "Quinag"],
-        "past": ["ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver"],
+        "past": ["ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver", "merlin", "crosskirk", "lynefort", "stobo", "tunnel", "polishmap", "cheesewell"],
         "wild": ["whiteshore", "bonecaves", "stoer", "Quinag", "lochinver", "crofters", "kylesku"],
         "rocks": ["split", "knockan", "bonecaves", "ardvreck", "hermit", "oldman", "whiteshore"]
     ]
@@ -85,7 +95,7 @@ struct AdventuresScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("What kind of day is it?").font(.scaled(40, .bold)).padding(.horizontal, 4).padding(.top, 16)
+                Text("Where to today?").font(.scaled(40, .bold)).padding(.horizontal, 4).padding(.top, 16)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Party.allCases) { party in
@@ -100,7 +110,9 @@ struct AdventuresScreen: View {
                     .padding(.horizontal, 4)
                 }
                 .scrollClipDisabled()
-                TodayRow().padding(.horizontal, 4).padding(.vertical, 14)
+                OutingsRow { open = $0 }
+                TodayRow().padding(.horizontal, 4).padding(.vertical, 18)
+                Text("Or pick a kind of day").font(.scaled(30, .bold)).padding(.horizontal, 4).padding(.top, 6)
                 ForEach(Array(Adventures.all(for: journey.party).enumerated()), id: \.element.id) { index, item in
                     Button { open = item } label: { card(item, big: index == 0) }.buttonStyle(.plain)
                 }
@@ -155,7 +167,7 @@ struct AdventurePage: View {
     @State private var landed: Place?
 
     private var stops: [Place] {
-        guard adventure.id != "mountains", let here = location.location else { return adventure.places }
+        guard adventure.id != "mountains", adventure.trip == nil, let here = location.location else { return adventure.places }
         func far(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.latitude, longitude: p.longitude)) }
         return adventure.places.sorted { far($0) < far($1) }
     }
@@ -171,6 +183,11 @@ struct AdventurePage: View {
                     }
                 }
                 .padding(20)
+                if let trip = adventure.trip {
+                    FigureRow(figures: [Figure(value: trip.time, label: "About"), Figure(value: trip.far, label: "How far"), Figure(value: trip.bring, label: "Bring")]).padding(.horizontal, 20).padding(.bottom, 22)
+                    FindsRow(finds: adventure.finds, title: "Secrets to find").padding(.horizontal, 20).padding(.vertical, 18)
+                    Heading(adventure.places.count == 1 ? "Where it is" : "The way to go").padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14)
+                }
                 ForEach(adventure.sets) { set in
                     FindsRow(finds: set.finds, title: set.rawValue).padding(.horizontal, 20).padding(.vertical, 18)
                 }
@@ -187,10 +204,11 @@ struct AdventurePage: View {
         }
         .ignoresSafeArea(edges: .top)
         .background(.white)
+        .task { for place in stops.prefix(8) { await world.loadGallery(place) } }
         .overlay(alignment: .topTrailing) { RoundButton(symbol: "xmark", label: "Close") { dismiss() }.padding(.horizontal, 16) }
         .safeAreaInset(edge: .bottom) {
             let on = journey.adventure == adventure.id
-            Button { journey.adventure = on ? nil : adventure.id; if !on { journey.tab = .map }; dismiss() } label: { Text(on ? "Take it off the map" : "Start this one") }
+            Button { journey.adventure = on ? nil : adventure.id; if !on { journey.tab = .map }; dismiss() } label: { Text(on ? "Take it off the map" : adventure.trip == nil ? "Start this one" : "Start this adventure") }
                 .buttonStyle(SolidButton())
                 .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4).background(.white)
         }
@@ -199,7 +217,7 @@ struct AdventurePage: View {
     }
 
     private var cover: some View {
-        PlacePhoto(url: world.cover(adventure)).frame(height: 460)
+        AdventureCover(adventure: adventure).frame(height: 460)
             .overlay { LinearGradient(colors: [.black.opacity(0.2), .clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -212,7 +230,8 @@ struct AdventurePage: View {
 
     private func stop(_ place: Place) -> some View {
         let been = journey.visited[place.id] != nil
-        return PlacePhoto(url: world.photos(for: place).first?.url).frame(height: 230)
+        let photo = world.photos(for: place).first
+        return Group { if photo == nil { FromAbove(place: place) } else { PlacePhoto(url: photo?.url) } }.frame(height: 230)
             .grayscale(been ? 0 : 1)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {

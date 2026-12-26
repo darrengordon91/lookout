@@ -30,6 +30,7 @@ struct TellScreen: View {
         if ended { return .photo(0) }
         let wanted = Tell.backdrop(for: place, page: index)
         if case .photo(let number) = wanted, !photos.indices.contains(number) { return Tell.around(place, index) }
+        if case .find(let id) = wanted, Finds.find(id).flatMap({ world.photo(of: $0) }) == nil { return Tell.around(place, index) }
         return wanted
     }
 
@@ -52,7 +53,10 @@ struct TellScreen: View {
         .preferredColorScheme(.dark)
         .sensoryFeedback(.selection, trigger: index)
         .task(id: index) { await play() }
-        .task { await world.loadGallery(place) }
+        .task {
+            await world.loadGallery(place)
+            for find in Finds.at(place.id) { await world.loadFind(find) }
+        }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
@@ -119,6 +123,8 @@ struct TellScreen: View {
             Color.clear
         case .photo(let number):
             SlowPhoto(photo: photos.indices.contains(number) ? photos[number] : nil, moves: !reduceMotion)
+        case .find(let id):
+            SlowPhoto(photo: Finds.find(id).flatMap { world.photo(of: $0) }, moves: !reduceMotion)
         case .bars(let bars):
             VStack { BarsView(bars: bars).frame(height: 300).padding(.horizontal, 24).padding(.top, 70); Spacer() }.background(.black)
         case .lighthouse:

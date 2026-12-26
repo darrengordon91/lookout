@@ -129,7 +129,13 @@ struct FindPicture: View {
             Color.clear.overlay { Image(uiImage: mine).resizable().scaledToFill() }.clipped()
         } else {
             PlacePhoto(url: world.photo(of: find)?.url)
-                .overlay { if world.photo(of: find) == nil { Image(systemName: "camera").font(.title2).foregroundStyle(Paper.quiet) } }
+                .overlay { if world.photo(of: find) == nil { 
+                    VStack(spacing: 8) {
+                        Image(systemName: "camera").font(.title2)
+                        if find.set == .secret { Text("Yours will be the first").font(.caption).multilineTextAlignment(.center).padding(.horizontal, 8) }
+                    }
+                    .foregroundStyle(Paper.quiet)
+                } }
                 .task { await world.loadFind(find) }
         }
     }
@@ -174,7 +180,7 @@ struct FindScreen: View {
                     if let page = world.entries[find.look]?.page { Link("More about it on Wikipedia", destination: page).font(.headline).underline() }
                     if !find.places.isEmpty { VStack(alignment: .leading, spacing: 12) {
                         Heading("Where to look")
-                        ForEach(find.places.compactMap { id in Region.assynt.first { $0.id == id } }) { place in
+                        ForEach(find.places.compactMap { id in Region.places.first { $0.id == id } }) { place in
                             Button { open = place } label: {
                                 HStack(spacing: 14) {
                                     PlacePhoto(url: world.photos(for: place).first?.url).frame(width: 72, height: 60).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -289,7 +295,7 @@ struct CreditsScreen: View {
                 Text("Stories and facts are written from the sources listed on each page. Legends and arguments are marked.")
                 Text("Castle pages use text from Wikipedia, under CC BY-SA 4.0. Photos come from Wikimedia Commons, with a credit under each one.")
                 Text("Mountain shapes: Terrain Tiles on AWS. Europe terrain data produced using Copernicus data and information funded by the European Union, EU-DEM layers. United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved.")
-                Text("Area outlines: contains National Statistics and Ordnance Survey data © Crown copyright and database right. The lines between areas inside Assynt are ours, to make it easier to explore. They are not official.")
+                Text("Area outlines: contains National Statistics and Ordnance Survey data © Crown copyright and database right. The lines between areas inside Assynt and round Peebles are ours, to make it easier to explore. They are not official.")
                 Text("Beaches and town names come from Apple Maps, which is told which part of the map is on screen.")
                 Text("Your visits, finds, photos, drawings and location stay on this phone.")
             }
