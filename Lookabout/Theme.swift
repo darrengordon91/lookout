@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Black, white and one grey. Photos and the land bring the colour.
+/// Black, white, one grey, and gorse yellow for the way forward and for what you have found.
+/// Photos are always in full colour.
 enum Paper {
     static let mist = Color(white: 0.955)
     static let line = Color(white: 0.88)
     static let quiet = Color(white: 0.42)
+    static let gorse = Color(red: 0.98, green: 0.77, blue: 0.13)
 }
 
 extension Font {
@@ -21,6 +23,20 @@ struct SolidButton: ButtonStyle {
             .background(.black, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
+}
+
+/// The one thing to do next. No more than one on a screen.
+struct GoButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(.black)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(Paper.gorse, in: Capsule())
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+struct FoundTick: View {
+    var body: some View { Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(.black).frame(width: 28, height: 28).background(Paper.gorse, in: Circle()) }
 }
 
 struct QuietButton: ButtonStyle {
@@ -65,10 +81,10 @@ struct ProgressLine: View {
         GeometryReader { box in
             ZStack(alignment: .leading) {
                 Capsule().fill(Paper.line)
-                Capsule().fill(.black).frame(width: box.size.width * CGFloat(done) / CGFloat(max(total, 1)))
+                Capsule().fill(Paper.gorse).frame(width: box.size.width * CGFloat(done) / CGFloat(max(total, 1)))
             }
         }
-        .frame(height: 4)
+        .frame(height: 6)
         .accessibilityElement().accessibilityLabel("\(done) of \(total)")
     }
 }

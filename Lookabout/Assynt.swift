@@ -114,11 +114,21 @@ enum Assynt {
             "It is described as having 14 bedrooms, and fireplaces to go with them.",
             "Historic Assynt finished making the ruin safe in 2004."
         ],
-        model: nil,
+        model: SiteModel(
+            file: "calda", title: "Calda House, about 1730",
+            evidence: "Known: the size, two main floors and an attic, two roofs side by side, chimneys in the gables and one great stack in the middle. It was called the White House. Our best guess: the windows, the front door and the colours.",
+            centreHeight: 5.2, viewDistance: 50, startAngle: -1.1,
+            hotspots: [
+                Hotspot(id: 1, title: "Two roofs, one house", detail: "The end walls made the shape of a letter M. It was the first house like it in the north-west Highlands.", x: 3.3, y: 9.6, z: 8.2),
+                Hotspot(id: 2, title: "The great chimney", detail: "One huge stack stood in the middle of the house. It fell down after the 1800s, and took part of the middle wall with it.", x: 0, y: 12.0, z: 0),
+                Hotspot(id: 3, title: "Facing the loch", detail: "The front looked out over Loch Assynt. That wall has gone completely.", x: -6.9, y: 3.4, z: 2.6),
+                Hotspot(id: 4, title: "The attic", detail: "Small windows high in the gable lit rooms under the roof. You can still see where some of them were.", x: -2.4, y: 7.2, z: 8.5)
+            ]),
         sources: [
             Source(title: "Historic Environment Scotland: SM6533", url: "https://portal.historicenvironment.scot/designation/SM6533"),
             Source(title: "Canmore: site 4661", url: "https://canmore.org.uk/site/4661"),
-            Source(title: "Historical Marker Database: Calda House sign", url: "https://www.hmdb.org/m.asp?m=127938")
+            Source(title: "Historical Marker Database: Calda House sign", url: "https://www.hmdb.org/m.asp?m=127938"),
+            Source(title: "Highland HER: MHG12104", url: "https://her.highland.gov.uk/Monument/MHG12104")
         ], wiki: nil, photoRadius: 200, story: Stories.calda, reach: nil)
 
     private static let p8 = Place(
@@ -135,7 +145,7 @@ enum Assynt {
             Source(title: "Scottish Community Alliance: Realisation of the Dream", url: "https://scottishcommunityalliance.org.uk/?p=2658"),
             Source(title: "Press and Journal: 30 years on", url: "https://pressandjournal.co.uk/fp/news/highlands-islands/5318674/historic-assynt-land-buyout-marks-30th-anniversary"),
             Source(title: "Wikipedia: Assynt", url: "https://en.wikipedia.org/wiki/Assynt")
-        ], wiki: "Assynt", photoRadius: 2500, story: Stories.crofters, reach: nil)
+        ], wiki: nil, photoRadius: 2500, story: Stories.crofters, reach: nil)
 
     private static let p9 = Place(
         id: "lochinver", category: .built, name: "Lochinver", kind: "Fishing village", symbol: "ferry",
@@ -171,11 +181,22 @@ enum Assynt {
             "The bridge is 276 metres long. It opened in 1984 and replaced a ferry.",
             "A stone cairn at the north end remembers the submarine crews."
         ],
-        model: nil,
+        model: SiteModel(
+            file: "xcraft", title: "An X-craft, 1943",
+            evidence: "Known: 51 feet 7 inches long, 5 feet 6 across, a crew of four, and one big charge carried on each side. Our best guess: the smaller fittings. The person beside it is there for scale.",
+            centreHeight: 1.6, viewDistance: 30, startAngle: 0.5,
+            hotspots: [
+                Hotspot(id: 1, title: "Four people", detail: "They lived, steered and slept in here. In most of it nobody could stand up.", x: 3.3, y: 2.7, z: 0),
+                Hotspot(id: 2, title: "The charges", detail: "Two tonnes of explosive on each side. The crew let them go under the ship, and then tried to get away.", x: 2.0, y: 1.6, z: 1.2),
+                Hotspot(id: 3, title: "Periscope", detail: "It was thin, so that it was hard to spot.", x: 0.35, y: 4.4, z: 0),
+                Hotspot(id: 4, title: "Air mast", detail: "On the surface it let in fresh air for the crew and the engine.", x: -0.55, y: 4.0, z: 0)
+            ]),
         sources: [
             Source(title: "Submarine Family: Operation Source board", url: "https://submarinefamily.uk/wp-content/uploads/Operation-Source-Information-Board_V6_LR.pdf"),
             Source(title: "Gazetteer for Scotland: flotilla memorial", url: "https://www.scottish-places.info/features/featurefirst19400.html"),
             Source(title: "Northern Times: memorial plaque", url: "https://northern-times.co.uk/news/x-craft-memorial-plaque-at-kylesku-bridge-refurbished-in-tim-360745"),
+            Source(title: "Wikipedia: X-class submarine", url: "https://en.wikipedia.org/wiki/X-class_submarine"),
+            Source(title: "100 Years of Barrow-built Submarines", url: "https://discmaster.textfiles.com/view/1881/100YearsOfBarrow-builtRnSubmarines.iso/printmid.cxt/00011_Field_alltext.txt"),
             Source(title: "Wikipedia: Kylesku Bridge", url: "https://en.wikipedia.org/wiki/Kylesku_Bridge")
         ], wiki: "Kylesku Bridge", photoRadius: 400, story: Stories.kylesku, reach: nil)
 

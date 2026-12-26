@@ -146,7 +146,7 @@ enum Wiki {
         parts.queryItems = (["action": "query", "format": "json", "formatversion": "2"].merging(items) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.6 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.7 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await URLSession.shared.data(for: request)
         return try JSONDecoder().decode(Reply.self, from: data)
     }
@@ -255,7 +255,7 @@ enum PhotoStore {
         let file = folder.appending(path: name)
         if let data = try? Data(contentsOf: file) { return data }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.6 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.7 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         guard let (data, reply) = try? await URLSession.shared.data(for: request), (reply as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         try? data.write(to: file)
         return data

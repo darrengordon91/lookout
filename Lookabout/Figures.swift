@@ -8,6 +8,14 @@ struct Figure: Hashable, Identifiable {
 
 enum Figures {
     static let all: [String: [Figure]] = [
+        "rhymer": [Figure(value: "3 days", label: "What he thought"), Figure(value: "7 years", label: "What it was")],
+        "leaderfoot": [Figure(value: "19", label: "Arches"), Figure(value: "38 m", label: "High"), Figure(value: "1865", label: "First train")],
+        "melrose": [Figure(value: "1136", label: "Begun"), Figure(value: "1", label: "Heart"), Figure(value: "1", label: "Pig with bagpipes")],
+        "wallace": [Figure(value: "9 m", label: "Tall"), Figure(value: "1814", label: "Unveiled")],
+        "beargates": [Figure(value: "1738", label: "Put up"), Figure(value: "200+", label: "Years shut")],
+        "manorkirk": [Figure(value: "1.07 m", label: "The height of his door"), Figure(value: "1797", label: "The visit")],
+        "greymare": [Figure(value: "60 m", label: "The drop"), Figure(value: "2.7 miles", label: "To the loch and back")],
+        "siccar": [Figure(value: "1788", label: "He came by boat"), Figure(value: "2", label: "Rocks that don't match")],
         "polishmap": [Figure(value: "50 m", label: "Long"), Figure(value: "6", label: "Summers to build"), Figure(value: "5x", label: "Taller hills")],
         "merlin": [Figure(value: "3", label: "Ways he died"), Figure(value: "1603", label: "The rhyme came true"), Figure(value: "2022", label: "They dug here")],
         "tinnis": [Figure(value: "1,400", label: "Years ago"), Figure(value: "2022", label: "The dig")],
@@ -38,6 +46,7 @@ enum Figures {
 /// Which part of Assynt each place is in
 enum Within {
     static let area: [String: String] = [
+        "rhymer": "melrose", "leaderfoot": "melrose", "melrose": "melrose", "wallace": "melrose", "scottsview": "melrose", "beargates": "traquair", "manorkirk": "manor",
         "polishmap": "eddleston", "stobo": "merlin", "altarstone": "merlin", "tinnis": "merlin", "merlin": "merlin", "viaduct": "peebles", "tunnel": "peebles",
         "crosskirk": "peebles", "lynefort": "lyne", "lynekirk": "lyne", "cheesewell": "traquair",
         "ardvreck": "inchnadamph",

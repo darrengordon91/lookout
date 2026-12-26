@@ -16,6 +16,8 @@ struct Pin: Equatable {
     var hidden = false
     /// Part of what you are doing today
     var wanted = false
+    /// Where to go now
+    var next = false
     /// Which stop it is on a day out
     var stop: Int? = nil
 }
@@ -31,6 +33,8 @@ enum Height: Int, Comparable {
 final class MapDriver: ObservableObject {
     fileprivate(set) weak var map: MKMapView? { didSet { if map != nil { waiting?(); waiting = nil } } }
     private var waiting: (() -> Void)?
+    /// Sits over the map, which is grey, and holds the few things that are in colour
+    fileprivate(set) weak var colour: ColourView?
     /// Keeps you in the middle, and pulls back as you speed up
     @Published var follows = false
 
@@ -245,6 +249,7 @@ struct GameMap: UIViewRepresentable {
 
         func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
             let camera = map.camera
+            paint(map)
             parent.moved(camera.centerCoordinate, camera.centerCoordinateDistance, byFinger)
         }
 
@@ -262,10 +267,24 @@ struct GameMap: UIViewRepresentable {
             if let shade, abs(shade.alpha - tint) > 0.01 { shade.alpha = tint }
             let next = Height(metres: d)
             if next != height { height = next; refresh(map) }
+            paint(map)
+        }
+
+        /// Your photos, and the next place to go
+        private func paint(_ map: MKMapView) {
+            guard let colour = parent.driver.colour else { return }
+            var dots: [ColourView.Dot] = []
+            for spot in spots.values where spot.pin.next || spot.pin.kind == .photo {
+                guard let view = map.view(for: spot) as? PinView, !view.isHidden, view.alpha > 0.1, let side = view.side, side > 0 else { continue }
+                dots.append(ColourView.Dot(id: spot.pin.id, at: map.convert(spot.coordinate, toPointTo: map), side: spot.pin.next ? max(side + 6, 22) : side,
+                                           words: spot.pin.next ? spot.pin.stop.map(String.init) ?? "" : nil, symbol: spot.pin.symbol))
+            }
+            colour.show(dots)
         }
 
         private func refresh(_ map: MKMapView) {
             for spot in spots.values { (map.view(for: spot) as? PinView)?.show(spot.pin, at: height, white: parent.real) }
+            DispatchQueue.main.async { [weak self, weak map] in if let map { self?.paint(map) } }
         }
 
         #if DEBUG
@@ -287,6 +306,8 @@ final class PinView: MKAnnotationView {
     private let label = UILabel()
     private let hill = CAShapeLayer()
     private var last: (Pin, Height, Bool)?
+    /// How wide the round part is, or nothing if it is not showing
+    var side: CGFloat? { body.isHidden || disc.isHidden ? nil : disc.bounds.width }
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -379,7 +400,7 @@ final class PinView: MKAnnotationView {
                 if side >= 18 {
                     let glyph = UIImage.SymbolConfiguration(pointSize: side * 0.42, weight: .semibold)
                     icon.image = UIImage(systemName: pin.saved && !pin.visited ? "bookmark.fill" : pin.symbol, withConfiguration: glyph)
-                    if let stop = pin.stop { icon.image = Self.number(stop, side: side) }
+                    if let stop = pin.stop { icon.image = Self.number("\(stop)", side: side) }
                     icon.tintColor = filled ? paper : ink
                     icon.contentMode = .center
                     icon.frame = CGRect(x: 0, y: 0, width: side, height: side)
@@ -393,8 +414,8 @@ final class PinView: MKAnnotationView {
         lay(top: CGSize(width: side, height: side), words: words, size: size, ink: ink, paper: paper)
     }
 
-    private static func number(_ stop: Int, side: CGFloat) -> UIImage {
-        let words = NSAttributedString(string: "\(stop)", attributes: [.font: UIFont.systemFont(ofSize: side * 0.55, weight: .bold), .foregroundColor: UIColor.black])
+    static func number(_ stop: String, side: CGFloat) -> UIImage {
+        let words = NSAttributedString(string: stop, attributes: [.font: UIFont.systemFont(ofSize: side * 0.55, weight: .bold), .foregroundColor: UIColor.black])
         let size = words.size()
         return UIGraphicsImageRenderer(size: size).image { _ in words.draw(at: .zero) }.withRenderingMode(.alwaysTemplate)
     }
@@ -428,4 +449,52 @@ final class PinView: MKAnnotationView {
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { !body.isHidden && bounds.insetBy(dx: -14, dy: -14).contains(point) }
+}
+
+struct MapColour: UIViewRepresentable {
+    let driver: MapDriver
+    func makeUIView(context: Context) -> ColourView {
+        let view = ColourView()
+        view.isUserInteractionEnabled = false
+        driver.colour = view
+        return view
+    }
+    func updateUIView(_ view: ColourView, context: Context) {}
+}
+
+final class ColourView: UIView {
+    struct Dot { let id: String; let at: CGPoint; let side: CGFloat; let words: String?; let symbol: String }
+    private var known: [String: UIImageView] = [:]
+    private var drawn: [String: String] = [:]
+
+    func show(_ dots: [Dot]) {
+        let wanted = Set(dots.map(\.id))
+        for (id, view) in known where !wanted.contains(id) { view.removeFromSuperview(); known[id] = nil; drawn[id] = nil }
+        for dot in dots {
+            let view = known[dot.id] ?? UIImageView()
+            if known[dot.id] == nil { known[dot.id] = view; addSubview(view) }
+            let looks = "\(dot.side) \(dot.words ?? "photo") \(dot.symbol)"
+            if drawn[dot.id] != looks {
+                drawn[dot.id] = looks
+                view.bounds = CGRect(x: 0, y: 0, width: dot.side, height: dot.side)
+                view.layer.cornerRadius = dot.side / 2
+                view.clipsToBounds = true
+                if let words = dot.words {
+                    view.backgroundColor = UIColor(Paper.gorse)
+                    view.layer.borderWidth = 2
+                    view.layer.borderColor = UIColor.black.cgColor
+                    view.contentMode = .center
+                    view.tintColor = .black
+                    let size = UIImage.SymbolConfiguration(pointSize: dot.side * 0.42, weight: .bold)
+                    view.image = words.isEmpty ? UIImage(systemName: dot.symbol, withConfiguration: size) : PinView.number(words, side: dot.side)
+                } else {
+                    view.layer.borderWidth = 2.5
+                    view.layer.borderColor = UIColor.white.cgColor
+                    view.contentMode = .scaleAspectFill
+                    view.image = UIImage(contentsOfFile: Journey.file(dot.symbol).path)
+                }
+            }
+            view.center = dot.at
+        }
+    }
 }

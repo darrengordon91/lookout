@@ -127,6 +127,10 @@ struct TellScreen: View {
             SlowPhoto(photo: Finds.find(id).flatMap { world.photo(of: $0) }, moves: !reduceMotion)
         case .bars(let bars):
             VStack { BarsView(bars: bars).frame(height: 300).padding(.horizontal, 24).padding(.top, 70); Spacer() }.background(.black)
+        case .thrust:
+            VStack { ThrustView().frame(height: 330).padding(.top, 70); Spacer() }.background(.black)
+        case .dots(let count, let label):
+            VStack { DotsView(count: count, label: label).frame(height: 300).padding(.horizontal, 24).padding(.top, 76); Spacer() }.background(.black)
         case .lighthouse:
             VStack { LighthouseView().frame(height: 330).padding(.top, 40); Spacer() }.background(.black)
         }
@@ -168,7 +172,7 @@ struct TellScreen: View {
     private var top: some View {
         HStack(spacing: 14) {
             HStack(spacing: 5) {
-                ForEach(0...pages.count, id: \.self) { part in Capsule().fill(.white.opacity(part <= index ? 1 : 0.3)).frame(height: 3) }
+                ForEach(0...pages.count, id: \.self) { part in Capsule().fill(part <= index ? Paper.gorse : .white.opacity(0.3)).frame(height: 3) }
             }
             .accessibilityElement().accessibilityLabel("Part \(min(index + 1, pages.count)) of \(pages.count)")
             Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).foregroundStyle(.white).frame(width: 44, height: 44).background(.black.opacity(0.45), in: Circle()) }
@@ -194,7 +198,7 @@ struct TellScreen: View {
                 if index > 0 {
                     Button { step(-1) } label: { Image(systemName: "chevron.left").font(.headline).foregroundStyle(.white).frame(width: 54, height: 54).overlay(Circle().stroke(.white.opacity(0.6), lineWidth: 1.5)) }.accessibilityLabel("Back")
                 }
-                Button { step(1) } label: { Text("Next").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 54).background(.white, in: Capsule()) }
+                Button { step(1) } label: { Text("Next").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 54).background(Paper.gorse, in: Capsule()) }
             }
             .buttonStyle(.plain).padding(.top, 8)
         }
@@ -291,7 +295,7 @@ struct BarsView: View {
                 VStack(spacing: 8) {
                     Spacer(minLength: 0)
                     Text(bar.figure).font(.headline.monospacedDigit()).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(index == 0 ? .white : Color(white: 0.55))
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(index == 0 ? Paper.gorse : Color(white: 0.55))
                         .frame(height: up ? max(3, 190 * bar.value / most) : 3)
                         .animation(.easeOut(duration: 1.4).delay(Double(index) * 0.25), value: up)
                     Text(bar.label).font(.subheadline).multilineTextAlignment(.center).frame(height: 40, alignment: .top)

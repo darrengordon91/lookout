@@ -22,10 +22,31 @@ enum Outings {
              "square.dashed", "lynekirk", Trip(stops: ["lynefort", "lynekirk"], time: "1 to 2 hours", far: "A short walk", bring: "Wellies")),
         make("trip-cross", "What was in the ground", "Cross Kirk", "A king's church, hidden behind the houses.",
              "It's five minutes from the shops and easy to miss. Good for a day when nobody wants to go far.",
-             "building.columns", "crosskirk", Trip(stops: ["crosskirk"], time: "Half an hour", far: "In town", bring: "Nothing")),
+             "building.columns", "find-door", Trip(stops: ["crosskirk"], time: "Half an hour", far: "In town", bring: "Nothing")),
+        make("trip-fairy", "Seven years in three days", "Fairyland", "A stone, a fairy queen and a bridge that hadn't been built.",
+             "Thomas fell asleep under a tree and woke up in a story. Start where he met the queen, find the bridge he said would come, and finish with a pig on a roof.",
+             "sparkles", "rhymer", Trip(stops: ["rhymer", "leaderfoot", "melrose"], time: "Half a day", far: "By car", bring: "Warm coats")),
+        make("trip-giant", "The giant in the woods", "The giant", "A short walk through the trees to somebody very tall.",
+             "Nobody tells the children what's at the end of the path. That's the whole plan. Then stop up the road for the view, and a castle on a crag. It's shut inside from October to March, but outside is the best bit.",
+             "figure.stand", "wallace", Trip(stops: ["wallace", "scottsview", "castle-Smailholm Tower"], time: "Half a day", far: "By car", bring: "A flask")),
+        make("trip-gates", "The gates that never open", "Bear Gates", "Two stone bears, waiting for a king.",
+             "It only takes ten minutes, so stop on the way to somewhere else. Then argue about which story is true.",
+             "lock", "beargates", Trip(stops: ["beargates"], time: "10 minutes", far: "Roadside", bring: "Nothing")),
+        make("trip-davie", "The man with the small door", "Davie", "A quiet valley, and somebody worth remembering.",
+             "People were unkind to David Ritchie, so he made a place that fitted him. Find his stone, then drive on up the valley until it feels like the end of the world.",
+             "leaf", "manorkirk", Trip(stops: ["manorkirk"], time: "An hour", far: "By car", bring: "Wellies")),
+        make("trip-falls", "Up the horse's tail", "Waterfall", "A steep path, wild goats and a loch nobody can see from the road.",
+             "One for a clear, dry day and good legs. You can stop at the waterfall and still feel you've been somewhere.",
+             "drop", "greymare", Trip(stops: ["greymare"], time: "2 hours", far: "2.7 miles", bring: "Boots")),
+        make("trip-time", "The missing years", "Siccar Point", "Two rocks that don't match, and what they proved.",
+             "It's a long drive to a field, and then you look down on the place where people found out how old the world is. Go for the rocks and stay for the sea.",
+             "square.3.layers.3d", "siccar", Trip(stops: ["siccar"], time: "An hour", far: "A short walk", bring: "Windproofs")),
         make("trip-ardvreck", "The castle and the party house", "Ardvreck", "Two ruins on one shore, and why both are empty.",
              "Start at the castle on the point. Then walk along the shore to the house that was meant to be better.",
              "crown", "ardvreck", Trip(stops: ["ardvreck", "calda"], time: "1 to 2 hours", far: "A short walk", bring: "Wellies")),
+        make("trip-secret", "The secret in the loch", "Kylesku", "A bridge, a war and a very small submarine.",
+             "Read the names on the cairn, then stand an X-craft on the grass at its real size. Bring somebody who thinks they've seen everything.",
+             "water.waves", "kylesku", Trip(stops: ["kylesku"], time: "An hour", far: "Roadside", bring: "Your phone")),
         make("trip-shore", "The tower that burned", "Clachtoll", "A 2,000-year-old home, a split rock and a boy who went a long way.",
              "All on one beach. Go when the tide is out and there is plenty to find in between.",
              "water.waves", "broch", Trip(stops: ["broch", "split", "bothy"], time: "Half a day", far: "On the beach", bring: "A bucket")),
@@ -65,35 +86,45 @@ struct AdventureCover: View {
 
 /// One big, then the rest to swipe through.
 struct OutingsRow: View {
+    /// The far ones go lower down the page
+    var far = false
     let open: (Adventure) -> Void
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var location: LocationModel
 
     private func isDone(_ item: Adventure) -> Bool { let list = item.places; return !list.isEmpty && list.allSatisfy { journey.visited[$0.id] != nil } }
 
-    private var sorted: [Adventure] {
-        let here = location.location
+    /// The one you are on, then what is near, with the ones you have done at the end
+    private var sorted: [(item: Adventure, far: Double)] {
+        let here = location.location ?? CLLocation(latitude: 55.651, longitude: -3.19)
         let all = Outings.all.map { (item: $0, done: isDone($0), far: $0.metres(from: here) ?? 0) }
-        // The one you are on, then what is near, with the ones you have done at the end
         return all.sorted { a, b in
             if (a.item.id == journey.adventure) != (b.item.id == journey.adventure) { return a.item.id == journey.adventure }
             if a.done != b.done { return !a.done }
             return a.far < b.far
-        }.map(\.item)
+        }.map { ($0.item, $0.far) }
     }
 
     var body: some View {
         let list = sorted
         VStack(alignment: .leading, spacing: 14) {
-            if let first = list.first {
-                Button { open(first) } label: { card(first, big: true) }.buttonStyle(.plain)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(list.dropFirst()) { item in Button { open(item) } label: { card(item, big: false).frame(width: 236) }.buttonStyle(.plain) }
-                    }
+            if !far, let first = list.first { Button { open(first.item) } label: { card(first.item, big: true) }.buttonStyle(.plain) }
+            let rest = list.dropFirst()
+            if !far { row(nil, rest.filter { $0.far < 25_000 }.map(\.item)) }
+            if far { row("A bit further", rest.filter { $0.far >= 25_000 && $0.far < 110_000 }.map(\.item))
+            row("For another trip", rest.filter { $0.far >= 110_000 }.map(\.item)) }
+        }
+    }
+
+    @ViewBuilder private func row(_ title: String?, _ items: [Adventure]) -> some View {
+        if !items.isEmpty {
+            if let title { Heading(title).padding(.top, 16) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(items) { item in Button { open(item) } label: { card(item, big: false).frame(width: 236) }.buttonStyle(.plain) }
                 }
-                .scrollClipDisabled()
             }
+            .scrollClipDisabled()
         }
     }
 
@@ -103,7 +134,7 @@ struct OutingsRow: View {
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: UnitPoint(x: 0.5, y: big ? 0.3 : 0.2), endPoint: .bottom) }
             .overlay(alignment: .topLeading) {
                 if item.id == journey.adventure || isDone(item) {
-                    Text(isDone(item) ? "Done" : "You're on this one").font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 14).padding(.vertical, 8).background(.white, in: Capsule()).padding(14)
+                    Text(isDone(item) ? "Done" : "You're on this one").font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 14).padding(.vertical, 8).background(Paper.gorse, in: Capsule()).padding(14)
                 }
             }
             .overlay(alignment: .bottomLeading) {

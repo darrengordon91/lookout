@@ -62,7 +62,7 @@ struct LogScreen: View {
                     Text("Adventure log").font(.scaled(40, .bold))
                     if days.isEmpty {
                         Text("Every day out goes in here by itself: where you went, what you found and the photos you took.").font(.scaled(20)).lineSpacing(5).foregroundStyle(Paper.quiet)
-                        Button("Pick an adventure") { journey.tab = .adventures }.buttonStyle(SolidButton())
+                        Button("Pick an adventure") { journey.tab = .adventures }.buttonStyle(GoButton())
                     } else {
                         FigureRow(figures: [Figure(value: "\(days.count)", label: days.count == 1 ? "Day out" : "Days out"), Figure(value: "\(journey.visited.count)", label: "Places"), Figure(value: "\(journey.found.count)", label: "Found"),
                                             Figure(value: String(format: "%.0f km", days.reduce(0) { $0 + $1.metres } / 1000), label: "On foot")])

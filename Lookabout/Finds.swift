@@ -12,6 +12,8 @@ struct Find: Identifiable, Hashable {
     let places: [String]
     /// Rocks and castle parts have no one article with a good picture, so those photos are searched for
     var searched: Bool { self.set == .rock || self.set == .secret || look.contains(" | ") }
+    /// Its place in the whole collection
+    var number: String { String(format: "No. %03d", (Finds.order[id] ?? 0) + 1) }
     /// The months it is about. Empty means all year.
     var months: ClosedRange<Int>? { Finds.months[id] }
     var isAbout: Bool {
@@ -22,7 +24,7 @@ struct Find: Identifiable, Hashable {
 }
 
 enum FindSet: String, CaseIterable, Identifiable {
-    case secret = "Secrets", rock = "Rocks", bird = "Birds", animal = "Animals", plant = "Plants", castle = "Castle parts", shore = "Beach finds"
+    case secret = "Secrets", rock = "Rocks", bird = "Birds", animal = "Animals", wood = "Woods", plant = "Plants", castle = "Castle parts", shore = "Beach finds"
     var id: String { rawValue }
     var finds: [Find] { Finds.all.filter { $0.set == self } }
 }
@@ -36,25 +38,84 @@ enum Finds {
         case .beach: shore + [find("oystercatcher"), find("seal")].compactMap { $0 }
         case .bird: birds.filter(\.isAbout)
         case .flower: plants.filter(\.isAbout)
-        case .rock where ["split"].contains(place), .built where ["hermit", "bothy", "broch"].contains(place), .wild: Array(shore.prefix(5))
+        case .rock where ["split"].contains(place), .built where ["hermit", "bothy", "broch"].contains(place), .wild where place == "whiteshore": Array(shore.prefix(5))
+        case .wild: woods.filter(\.isAbout)
         default: []
         }
         return own + shared.filter { !own.contains($0) }
     }
 
+    static let seaside: Set<String> = ["seal", "dolphin", "seaeagle", "shag", "fulmar", "gannet", "puffin", "eider", "oystercatcher", "barnacle", "skua", "marten"]
+
     static func find(_ id: String) -> Find? { all.first { $0.id == id } }
 
     /// First month to last. Past twelve runs into the next year.
     static let months: [String: ClosedRange<Int>] = [
-        "skua": 4...8, "diver": 4...8, "lapwing": 3...6, "dolphin": 5...9, "salmon": 6...11, "blue": 6...8,
+        "elfcup": 12...16, "flyagaric": 8...11, "catkins": 13...15, "hedgehog": 4...10, "waxwing": 11...15, "skua": 4...8, "diver": 4...8, "lapwing": 3...6, "dolphin": 5...9, "salmon": 6...11, "blue": 6...8,
         "avens": 5...6, "purplesax": 3...4, "yellowsax": 6...8, "globeflower": 6...7, "burnet": 6...7, "heather": 8...9, "rowan": 8...10, "aspen": 9...11,
         "puffin": 4...7, "gannet": 3...10, "osprey": 4...8, "barnacle": 10...16, "snowdrop": 1...3, "primrose": 3...5, "bluebell": 4...6, "thrift": 4...7, "harebell": 7...9
     ]
 
-    static let all: [Find] = secrets + rocks + birds + animals + plants + castleParts + shore
+    static let order: [String: Int] = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($0.element.id, $0.offset) })
+
+    static let all: [Find] = secrets + rocks + birds + animals + woods + plants + castleParts + shore
 
     /// One of a kind. Each is in one place only. Better no photo than a photo of something else.
     private static let secrets: [Find] = [
+        Find(id: "doorstone", set: .secret, name: "The three-sided stone", note: "Over the door at Clachtoll Broch",
+             text: "A huge triangle of rock above the way in. It has been holding up that wall for about 2,000 years.",
+             look: "Clachtoll Broch entrance | Clachtoll Broch", places: ["broch"]),
+        Find(id: "roundtower", set: .secret, name: "Round, then square", note: "At Ardvreck Castle",
+             text: "Find the bottom of the round stair tower. Follow it up with your eyes to where it starts to turn square.",
+             look: "Ardvreck Castle tower | Ardvreck Castle", places: ["ardvreck"]),
+        Find(id: "hangingfire", set: .secret, name: "A fireplace with no floor", note: "Inside Calda House",
+             text: "Look up at the inside of the end walls. There are fireplaces halfway up, where the bedrooms used to be.",
+             look: "Calda House Loch Assynt | Calda House", places: ["calda"]),
+        Find(id: "crewnames", set: .secret, name: "The names on the cairn", note: "Beside Kylesku Bridge",
+             text: "The men from here who never came home. Read one of the names out loud.",
+             look: "Kylesku memorial submarine | XII Submarine Flotilla memorial Kylesku", places: ["kylesku"]),
+        Find(id: "icehouse", set: .secret, name: "The ice house", note: "By the salmon bothy at Clachtoll",
+             text: "A little stone room, dug into the ground. It was a fridge before there were fridges.",
+             look: "Clachtoll ice house | Clachtoll salmon bothy", places: ["bothy"]),
+        Find(id: "cavemouth", set: .secret, name: "The view from the cave", note: "At the Bone Caves",
+             text: "Stand inside and look out. Bears, reindeer hunters and you have all seen this.",
+             look: "Inchnadamph Bone Caves view | Bone Caves Inchnadamph", places: ["bonecaves"]),
+        Find(id: "handonjoin", set: .secret, name: "A hand on the join", note: "On the Thrust Trail at Knockan Crag",
+             text: "Pale rock below, dark rock above. Put one finger on each.",
+             look: "Moine Thrust Knockan Crag | Knockan Crag", places: ["knockan"]),
+        Find(id: "tinyhome", set: .secret, name: "A bed made of concrete", note: "Inside the Hermit's Castle",
+             text: "Everything in here was cast in one piece, even the bed. Would you last a weekend?",
+             look: "Hermit's Castle Achmelvich", places: ["hermit"]),
+        Find(id: "queenstree", set: .secret, name: "The writing on the stone", note: "At the Rhymer's Stone",
+             text: "It says who met here. Read it, then look round for a grey horse.",
+             look: "Rhymer's Stone Melrose | Rhymer's Stone", places: ["rhymer"]),
+        Find(id: "bridgeseen", set: .secret, name: "The bridge that came true", note: "From the viewpoint by the Rhymer's Stone",
+             text: "Find the viaduct, far down the valley. He is supposed to have seen it six hundred years early.",
+             look: "Leaderfoot Viaduct from Eildon | Leaderfoot Viaduct", places: ["rhymer"]),
+        Find(id: "pig", set: .secret, name: "The pig with the bagpipes", note: "High up on Melrose Abbey",
+             text: "It's on the outside, up by the roof. It takes a while to spot, and then you can't stop seeing it.",
+             look: "Melrose Abbey pig bagpipes | Melrose Abbey gargoyle pig", places: ["melrose"]),
+        Find(id: "heart", set: .secret, name: "The king's heart", note: "In the grass at Melrose Abbey",
+             text: "A round stone with a heart carved on it. Look for it where the chapter house used to be.",
+             look: "Robert the Bruce heart Melrose | Bruce heart burial Melrose Abbey", places: ["melrose"]),
+        Find(id: "wallaceface", set: .secret, name: "Look him in the eye", note: "At the Wallace Statue",
+             text: "Stand by his feet and look up. Then see how many of you it takes to be as tall as he is.",
+             look: "William Wallace statue Bemersyde", places: ["wallace"]),
+        Find(id: "threehills", set: .secret, name: "Three hills at once", note: "From Scott's View",
+             text: "The Romans named a fort after them. Get all three Eildons in one photo, with the river in front.",
+             look: "Scott's View Eildon Hills", places: ["scottsview"]),
+        Find(id: "bears", set: .secret, name: "The bears on the gate", note: "At Traquair",
+             text: "There are two. Look for the words on their shields.",
+             look: "Bear Gates Traquair | Steekit Yetts Traquair", places: ["beargates"]),
+        Find(id: "davie", set: .secret, name: "Davie's stone", note: "In Manor churchyard",
+             text: "Find the stone with David Ritchie's name on it.",
+             look: "Manor churchyard Black Dwarf grave | Manor Kirk Peeblesshire", places: ["manorkirk"]),
+        Find(id: "lochtop", set: .secret, name: "The loch at the top", note: "Above Grey Mare's Tail",
+             text: "Loch Skeen is hidden until you are nearly in it.",
+             look: "Loch Skeen", places: ["greymare"]),
+        Find(id: "join", set: .secret, name: "The missing years", note: "At Siccar Point",
+             text: "The line where the red rock meets the grey. You can see it from the top of the cliff.",
+             look: "Siccar Point unconformity | Siccar Point", places: ["siccar"]),
         Find(id: "home", set: .secret, name: "Where you live", note: "On the giant map",
              text: "Start at the coast you know best and work your way in. Take a photo of the spot.",
              look: "Great Polish Map of Scotland | Mapa Scotland", places: ["polishmap"]),
@@ -97,6 +158,12 @@ enum Finds {
     ]
 
     private static let rocks: [Find] = [
+        Find(id: "wacke", set: .rock, name: "Greywacke", note: "More than 400 million years old",
+             text: "Dark grey, hard and plain. It was mud and sand on the floor of an ocean, and most of the Borders hills are made of it. Look for it in old walls.",
+             look: "Hutton Unconformity Siccar Point | Siccar Point", places: ["siccar", "greymare", "viaduct"]),
+        Find(id: "oldred", set: .rock, name: "Old Red Sandstone", note: "Nearly 400 million years old",
+             text: "Rusty red and sandy. It was laid down by rivers when this was a hot, dry country. Melrose Abbey is built of it, and so is Wallace.",
+             look: "Old Red Sandstone Siccar Point | Old Red Sandstone Scotland", places: ["siccar", "melrose", "wallace", "leaderfoot"]),
         Find(id: "gneiss", set: .rock, name: "Lewisian gneiss", note: "Three billion years old",
              text: "Grey, with dark and light stripes, sometimes folded like toffee. It is the oldest rock in Britain.",
              look: "Lewisian gneiss Assynt", places: ["split", "hermit", "whiteshore", "lochinver"]),
@@ -127,6 +194,27 @@ enum Finds {
     ]
 
     private static let birds: [Find] = [
+        Find(id: "kingfisher", set: .bird, name: "Kingfisher", note: "All year",
+             text: "A flash of blue, very fast and very low over the water. If you hear a sharp whistle by a river, look up at once.",
+             look: "Common kingfisher", places: ["viaduct", "leaderfoot"]),
+        Find(id: "goosander", set: .bird, name: "Goosander", note: "All year",
+             text: "A long, low duck with a red bill like a saw. The female has a ginger head and looks as if she has just got out of bed.",
+             look: "Common merganser", places: ["viaduct", "merlin", "leaderfoot"]),
+        Find(id: "buzzard", set: .bird, name: "Buzzard", note: "All year",
+             text: "A big brown bird, going round in slow circles, or sitting on a post pretending not to watch you. It mews like a cat.",
+             look: "Common buzzard", places: ["tinnis", "altarstone", "lynefort"]),
+        Find(id: "barnowl", set: .bird, name: "Barn owl", note: "All year, at dusk",
+             text: "White, silent and a bit ghostly. Look along the edges of fields as it gets dark.",
+             look: "Western barn owl", places: ["manorkirk", "lynekirk"]),
+        Find(id: "goldfinch", set: .bird, name: "Goldfinch", note: "All year",
+             text: "A red face and a gold stripe on each wing. They go about in chattering little gangs, looking for thistles.",
+             look: "European goldfinch", places: ["lynefort", "crosskirk"]),
+        Find(id: "woodpecker", set: .bird, name: "Great spotted woodpecker", note: "All year",
+             text: "Black, white and red. In late winter it hammers on dead trees, so fast that it sounds like a door creaking.",
+             look: "Great spotted woodpecker", places: ["wallace", "beargates"]),
+        Find(id: "waxwing", set: .bird, name: "Waxwing", note: "Some winters",
+             text: "Pinkish, with a crest and yellow tips. In some winters they fly over from Scandinavia and strip the berries off trees, even in car parks.",
+             look: "Bohemian waxwing", places: ["crosskirk"]),
         Find(id: "seaeagle", set: .bird, name: "White-tailed eagle", note: "All year",
              text: "The biggest bird of prey in Britain. Look for wide, straight wings and a short white tail.",
              look: "White-tailed eagle", places: ["whiteshore", "broch", "lochinver"]),
@@ -181,6 +269,18 @@ enum Finds {
     ]
 
     private static let animals: [Find] = [
+        Find(id: "goat", set: .animal, name: "Wild goat", note: "All year",
+             text: "Shaggy, with huge curved horns. Their great-great-grandparents were farm goats who got away.",
+             look: "Feral goat", places: ["greymare"]),
+        Find(id: "roe", set: .animal, name: "Roe deer", note: "All year, early and late",
+             text: "Small and neat, with a white patch behind. It barks like a dog when it's cross.",
+             look: "Roe deer", places: ["cheesewell", "wallace", "stobo"]),
+        Find(id: "badger", set: .animal, name: "Badger", note: "All year, at night",
+             text: "You are more likely to find its front door: a big hole with a heap of earth outside, wider than it is high.",
+             look: "European badger", places: ["manorkirk"]),
+        Find(id: "hedgehog", set: .animal, name: "Hedgehog", note: "Spring to autumn",
+             text: "It sleeps right through the winter under a heap of leaves. In summer listen for loud snuffling.",
+             look: "European hedgehog", places: []),
         Find(id: "otter", set: .animal, name: "Otter", note: "All year",
              text: "Look for a smooth head and a trail of ripples close to the seaweed. Be quiet and it may not notice you.",
              look: "Eurasian otter", places: ["whiteshore", "kylesku"]),
@@ -214,6 +314,39 @@ enum Finds {
         Find(id: "hare", set: .animal, name: "Mountain hare", note: "All year",
              text: "Brown in summer. In winter its coat turns white, or partly white.",
              look: "Mountain hare", places: [])
+    ]
+
+    private static let woods: [Find] = [
+        Find(id: "oak", set: .wood, name: "Oak", note: "All year",
+             text: "Wavy leaves, acorns and deep cracks in the bark. More kinds of insect live on it than on almost any other tree here.",
+             look: "Quercus robur", places: ["wallace"]),
+        Find(id: "beech", set: .wood, name: "Beech", note: "All year",
+             text: "Smooth and grey, like an elephant's leg. Young ones keep their copper leaves on all winter.",
+             look: "Fagus sylvatica", places: ["beargates", "wallace"]),
+        Find(id: "larch", set: .wood, name: "Larch", note: "All year",
+             text: "It has needles, but it drops them. It goes gold in autumn, and in winter it looks dead. It isn't. Look for tiny knobs along the twigs.",
+             look: "Larix decidua", places: ["cheesewell"]),
+        Find(id: "holly", set: .wood, name: "Holly", note: "All year",
+             text: "Only the female trees have berries. Look at the leaves near the top. They often have hardly any prickles.",
+             look: "Ilex aquifolium", places: ["crosskirk", "manorkirk"]),
+        Find(id: "catkins", set: .wood, name: "Hazel catkins", note: "January to March",
+             text: "They hang down like lambs' tails, before there is a single leaf. Tap one, and a puff of yellow comes out.",
+             look: "Corylus avellana", places: ["whiteshore"]),
+        Find(id: "elfcup", set: .wood, name: "Scarlet elf cup", note: "December to April",
+             text: "Bright red cups, lying in the moss on dead wood. It's the best colour in the whole winter.",
+             look: "Sarcoscypha coccinea", places: []),
+        Find(id: "flyagaric", set: .wood, name: "Fly agaric", note: "August to November",
+             text: "The toadstool from every story, red with white spots. It grows near birch trees. It's poisonous, so just take its picture.",
+             look: "Amanita muscaria", places: ["cheesewell"]),
+        Find(id: "jellyear", set: .wood, name: "Jelly ear", note: "All year",
+             text: "It grows on old elder trees, and it looks and feels like an ear.",
+             look: "Auricularia auricula-judae", places: []),
+        Find(id: "turkeytail", set: .wood, name: "Turkey tail", note: "All year",
+             text: "Stripes of brown, blue and cream, in little fans up a dead log. No two are the same.",
+             look: "Trametes versicolor", places: ["wallace"]),
+        Find(id: "beardlichen", set: .wood, name: "Beard lichen", note: "All year",
+             text: "Grey-green and wispy, hanging from branches. It only grows where the air is clean.",
+             look: "Usnea", places: ["whiteshore", "cheesewell", "stobo"]),
     ]
 
     private static let plants: [Find] = [

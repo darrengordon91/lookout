@@ -7,6 +7,9 @@ struct Pose: Hashable {
     var distance: Float
     var height: Float = 0.08
     var ice: Double = 0
+    /// Nought is day, one is night
+    var night: Float = 0
+    var fire: Float = 0
 }
 
 struct Bar: Hashable {
@@ -35,6 +38,8 @@ enum Backdrop: Hashable {
     /// Things side by side, drawn to one scale
     case bars([Bar])
     case lighthouse
+    case thrust
+    case dots(Int, String)
 }
 
 enum Tell {
@@ -119,11 +124,33 @@ enum Tell {
             .photo(0)
         ],
         "kylesku": [
-            .ground(Spot(latitude: 58.25738, longitude: -5.02737), distance: 2400, heading: 190, pitch: 68),
+            .model(Pose(angle: 1.0, tilt: 0.05, distance: 21, height: 1.7, night: 0.3), then: Pose(angle: 0.45, tilt: 0.14, distance: 34, height: 1.7, night: 0.3)),
             .voyage([Spot(latitude: 58.257, longitude: -5.027), Spot(latitude: 69.93, longitude: 23.05)], centre: Spot(latitude: 64.8, longitude: 6), distance: 5_500_000),
-            .photo(1),
+            .bars([Bar(value: 250, figure: "250 m", label: "The Tirpitz, about"), Bar(value: 15.7, figure: "16 m", label: "One X-craft")]),
             .photo(0)
         ],
+        "calda": [
+            .model(Pose(angle: -1.15, tilt: 0.13, distance: 50, height: 5.0, night: 0.8), then: Pose(angle: -0.75, tilt: 0.16, distance: 46, height: 5.0, night: 0.8)),
+            .model(Pose(angle: -0.5, tilt: 0.3, distance: 54, height: 5.2), then: Pose(angle: 0.3, tilt: 0.34, distance: 50, height: 5.2)),
+            .model(Pose(angle: -1.3, tilt: 0.08, distance: 48, height: 5.4, night: 1, fire: 1), then: Pose(angle: -0.9, tilt: 0.12, distance: 52, height: 5.4, night: 1, fire: 1))
+        ],
+        "knockan": [
+            .photo(0),
+            .ground(Spot(latitude: 58.03887, longitude: -5.06212), distance: 2200, heading: 60, pitch: 70),
+            .thrust
+        ],
+        "crofters": [
+            .ground(Spot(latitude: 58.24031, longitude: -5.22994), distance: 14000, heading: 120, pitch: 66),
+            .dots(824, "people sent money"),
+            .ground(Spot(latitude: 58.2020, longitude: -5.3300), distance: 5200, heading: 40, pitch: 70),
+            .photo(0)
+        ],
+        "leaderfoot": [.photo(0), .ground(Spot(latitude: 55.60442, longitude: -2.67794), distance: 1100, heading: 20, pitch: 64), .photo(1)],
+        "melrose": [.find("pig"), .find("heart"), .photo(0)],
+        "beargates": [.find("bears"), .photo(0), .find("bears")],
+        "siccar": [.photo(0), .find("join"), .photo(1)],
+        "wallace": [.photo(0), .ground(Spot(latitude: 55.58619, longitude: -2.64953), distance: 1500, heading: 250, pitch: 68)],
+        "greymare": [.photo(0), .find("goat")],
         "lochinver": [
             .ground(Spot(latitude: 58.1570, longitude: -5.2150), distance: 6500, heading: 80, pitch: 70),
             .ground(Spot(latitude: 58.0, longitude: -4.75), distance: 170000, heading: 0, pitch: 45),

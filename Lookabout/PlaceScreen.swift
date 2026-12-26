@@ -113,7 +113,7 @@ struct PlacePage: View {
                     Text(place.story.isEmpty ? firstLines : place.intro).font(.scaled(20)).lineSpacing(4).lineLimit(6)
                     if !pages.isEmpty {
                         Button { telling = true } label: {
-                            Label("Start the story", systemImage: "play.fill").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 54).background(.white, in: Capsule())
+                            Label("Start the story", systemImage: "play.fill").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 54).background(Paper.gorse, in: Capsule())
                         }
                         .buttonStyle(.plain).padding(.top, 8)
                     }

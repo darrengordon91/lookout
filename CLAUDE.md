@@ -1,6 +1,6 @@
 # Lookabout (working title)
 
-Native iPhone app, SwiftUI + ARKit + RealityKit + MapKit. iOS 17+, no packages. A real-life adventure game map: pick the kind of day you want, go to real places, collect what you find. First regions: Assynt and Peebles. Castles cover all of Scotland.
+Native iPhone app, SwiftUI + ARKit + RealityKit + MapKit. iOS 17+, no packages. A real-life adventure game map: pick the kind of day you want, go to real places, collect what you find. First regions: Assynt and the Scottish Borders. Castles cover all of Scotland.
 
 ## How it ships
 Run `./ship.sh` on the Mac. It pulls `main`, builds, and uploads to TestFlight (internal testers only) with the Apple account signed in to Xcode. `main` must always compile. If a change could not be compiled first, say so.
@@ -11,15 +11,18 @@ This repository is public. Never commit keys, passwords, personal details or any
 - **Who is out** (`Party`): two of us, me and my camera, with the kids. It changes what comes first, never what you can do.
 - **Today** is the front door (`Outings.swift`): days out with stops in order, nearest first. A day out is an `Adventure` with a `Trip`. Its stops are numbered on the map. Families first.
 - **Log** (`LogScreen.swift`): one entry per day, made from visits, finds, notes and steps. It stores nothing of its own.
+- **Stories shelf** (`StoriesRow.swift`): one line per story, opening straight into it. Also holds `ThrustView` and `DotsView`, the moving illustrations.
+- **Borders** (`Borders.swift`): Melrose, the Eildons, Manor, Traquair, Grey Mare's Tail, Siccar Point.
 - **Peebles** (`Peebles.swift`): the second place we have written up. `Region.local` is everything written by us. Valley outlines come from `tools/mountains/valleys.py`.
 - **Adventures** (kinds of day): castles, mountains, beaches, birds, flowers, animals, people, rocks. One at a time on the map.
-- **Collection**: 84 things to find. Secrets are one of a kind, each in one place, and have no photo rather than a wrong one. Black and white until found, then colour. Your own photo goes on the map where you took it.
+- **Collection**: 125 things to find, numbered. First by place (`RegionsRow`, `RegionPage`), then by kind. Secrets are one of a kind, each in one place, and have no photo rather than a wrong one. Photos are always in full colour; a yellow tick means found. Your own photo goes on the map where you took it.
 - **Search**: finds and saves any place, even in the mist. Beaches come from Apple Maps as you look around (`BeachFinder`); only ones you save or reach are kept. Castles, bird places and gardens are looked up on Wikipedia by name (`Castles.swift`, `Wider.swift`).
 - **A landmark** opens on a full page, then its story (`TellScreen.swift`, `Tell.swift`).
 - In a debug build, press and hold the map to pretend you are there.
 
 ## Design
-- Black, white and grey only (`Theme.swift`). Colour comes from photos and the real ground. No blue in the interface.
+- Black, white and grey, plus one colour: gorse yellow (`Paper.gorse`). It means "go here next" or "you found this", and nothing else. One yellow button to a screen (`GoButton`). No blue in the interface.
+- Never drain a photo of colour. The map itself stays grey, and `MapColour` draws the few coloured things over it.
 - System fonts, big type, few words. No eye lists, no lists you cannot act on. Things to look for are collectables.
 - The owner asked for no safety warnings (26 Dec 2026).
 
@@ -35,6 +38,7 @@ This repository is public. Never commit keys, passwords, personal details or any
 
 ## Models
 - `ardvreck.usdz`, `broch.usdz`: real scale in metres, Y up, north is -Z. Made by `tools/model.py`.
+- `calda.usdz`, `xcraft.usdz`: real scale in metres. Made by `tools/more.py`. `Pose` can set night and fire.
 - Mountains: 2 units wide, Y up, north is -Z. Made by `tools/mountains/relief.py` (`pip install bpy numpy scipy pillow`), which also draws the `-face.jpg` pictures. `shade.py` makes `shade.bin` and `mist.png`, `shapes.py` makes `areas.json`. Heights from Terrain Tiles on AWS.
 
 ## Good to know

@@ -98,7 +98,7 @@ enum Region {
 
     static let assynt: [Place] = first + Assynt.more
     /// Everywhere we have written up ourselves
-    static let local: [Place] = assynt + tweed
+    static let local: [Place] = assynt + tweed + borders
 
     private static let first: [Place] = [
         Place(

@@ -61,11 +61,14 @@ enum Adventures {
         Adventure(id: "wild", title: "Wild animals", short: "Animals", line: "Otters, deer and a cow with a fringe.",
                   intro: "They will probably see you first. Early and late are best.",
                   symbol: "pawprint", cover: "find-otter", sets: [.animal]),
+        Adventure(id: "woods", title: "Into the woods", short: "Woods", line: "Bark, berries and things that look like ears.",
+                  intro: "You don't have to go far for these. Any wood will do, and some of the best are out in winter.",
+                  symbol: "tree", cover: "find-elfcup", sets: [.wood]),
         Adventure(id: "past", title: "People who were here", short: "People", line: "A siege, a secret and a house that burned.",
                   intro: "Places where something happened. Each one has a story to hear while you stand in it.",
                   symbol: "figure.walk", cover: "calda", sets: []),
-        Adventure(id: "rocks", title: "Three billion years", short: "Rocks", line: "Nine rocks, and the arguments about them.",
-                  intro: "The oldest rock in Britain is here, and you can put your hand on it. Collect all nine.",
+        Adventure(id: "rocks", title: "Three billion years", short: "Rocks", line: "The oldest rock in Britain, and the arguments about it.",
+                  intro: "The oldest rock in Britain is here, and you can put your hand on it. Collect all eleven.",
                   symbol: "square.3.layers.3d", cover: "split", sets: [.rock])
     ]
 
@@ -73,9 +76,10 @@ enum Adventures {
         "shore": ["hermit", "split", "broch", "whiteshore"],
         "birds": ["stoer", "oldman"],
         "flowers": ["bonecaves", "Quinag"],
-        "past": ["ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver", "merlin", "crosskirk", "lynefort", "stobo", "tunnel", "polishmap", "cheesewell"],
-        "wild": ["whiteshore", "bonecaves", "stoer", "Quinag", "lochinver", "crofters", "kylesku"],
-        "rocks": ["split", "knockan", "bonecaves", "ardvreck", "hermit", "oldman", "whiteshore"]
+        "past": ["ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver", "merlin", "crosskirk", "lynefort", "stobo", "tunnel", "polishmap", "cheesewell", "rhymer", "melrose", "wallace", "beargates", "manorkirk", "leaderfoot"],
+        "wild": ["whiteshore", "bonecaves", "stoer", "Quinag", "lochinver", "crofters", "kylesku", "greymare", "cheesewell"],
+        "woods": ["whiteshore", "wallace", "cheesewell"],
+        "rocks": ["siccar", "split", "knockan", "bonecaves", "ardvreck", "hermit", "oldman", "whiteshore"]
     ]
 }
 
@@ -111,6 +115,8 @@ struct AdventuresScreen: View {
                 }
                 .scrollClipDisabled()
                 OutingsRow { open = $0 }
+                StoriesRow().padding(.horizontal, 4).padding(.top, 18)
+                OutingsRow(far: true) { open = $0 }
                 TodayRow().padding(.horizontal, 4).padding(.vertical, 18)
                 Text("Or pick a kind of day").font(.scaled(30, .bold)).padding(.horizontal, 4).padding(.top, 6)
                 ForEach(Array(Adventures.all(for: journey.party).enumerated()), id: \.element.id) { index, item in
@@ -141,7 +147,7 @@ struct AdventuresScreen: View {
                         GeometryReader { box in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(.white.opacity(0.3))
-                                Capsule().fill(.white).frame(width: box.size.width * CGFloat(done) / CGFloat(max(total, 1)))
+                                Capsule().fill(Paper.gorse).frame(width: box.size.width * CGFloat(done) / CGFloat(max(total, 1)))
                             }
                         }
                         .frame(height: 4)
@@ -209,7 +215,7 @@ struct AdventurePage: View {
         .safeAreaInset(edge: .bottom) {
             let on = journey.adventure == adventure.id
             Button { journey.adventure = on ? nil : adventure.id; if !on { journey.tab = .map }; dismiss() } label: { Text(on ? "Take it off the map" : adventure.trip == nil ? "Start this one" : "Start this adventure") }
-                .buttonStyle(SolidButton())
+                .buttonStyle(GoButton())
                 .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4).background(.white)
         }
         .fullScreenCover(item: $open) { PlacePages(place: $0) }
@@ -232,7 +238,6 @@ struct AdventurePage: View {
         let been = journey.visited[place.id] != nil
         let photo = world.photos(for: place).first
         return Group { if photo == nil { FromAbove(place: place) } else { PlacePhoto(url: photo?.url) } }.frame(height: 230)
-            .grayscale(been ? 0 : 1)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -241,7 +246,7 @@ struct AdventurePage: View {
                 }
                 .multilineTextAlignment(.leading).foregroundStyle(.white).padding(18)
             }
-            .overlay(alignment: .topTrailing) { if been { Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(.black, .white).padding(14) } }
+            .overlay(alignment: .topTrailing) { if been { FoundTick().padding(14) } }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(Rectangle())
             .padding(.horizontal, 16).padding(.bottom, 12)

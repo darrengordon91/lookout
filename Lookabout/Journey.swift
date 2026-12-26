@@ -5,11 +5,12 @@ import UIKit
 
 /// Who is out today. It changes what comes first, not what you can do.
 enum Party: String, CaseIterable, Identifiable {
-    case two, camera, kids
+    case kids, two, solo, camera
     var id: String { rawValue }
     var title: String {
         switch self {
         case .two: "The two of us"
+        case .solo: "Just me"
         case .camera: "Me and my camera"
         case .kids: "With the kids"
         }
@@ -17,22 +18,25 @@ enum Party: String, CaseIterable, Identifiable {
     var line: String {
         switch self {
         case .two: "Big days out. Light a beacon, clear the map."
+        case .solo: "Long walks, old stories and nobody to wait for."
         case .camera: "Birds and flowers first. What's out this month."
-        case .kids: "Three things to find today, and castles to run round."
+        case .kids: "Three things to find today, and somewhere to run about."
         }
     }
     var symbol: String {
         switch self {
         case .two: "figure.2"
+        case .solo: "figure.hiking"
         case .camera: "camera"
         case .kids: "figure.and.child.holdinghands"
         }
     }
     var order: [String] {
         switch self {
-        case .two: ["mountains", "castles", "shore", "past", "rocks", "birds", "wild", "flowers"]
-        case .camera: ["birds", "flowers", "wild", "shore", "rocks", "castles", "past", "mountains"]
-        case .kids: ["castles", "shore", "wild", "rocks", "past", "birds", "flowers", "mountains"]
+        case .two: ["castles", "mountains", "shore", "past", "woods", "rocks", "birds", "wild", "flowers"]
+        case .solo: ["mountains", "past", "rocks", "woods", "birds", "castles", "shore", "wild", "flowers"]
+        case .camera: ["birds", "flowers", "woods", "wild", "shore", "rocks", "castles", "past", "mountains"]
+        case .kids: ["castles", "shore", "woods", "wild", "rocks", "past", "birds", "flowers", "mountains"]
         }
     }
 }
@@ -73,12 +77,14 @@ final class Journey: ObservableObject {
     @Published var welcomed: Bool { didSet { UserDefaults.standard.set(welcomed, forKey: "welcomed") } }
     @Published var misty: Bool { didSet { UserDefaults.standard.set(!misty, forKey: "noMist") } }
     @Published var arrived: Place?
+    /// A part of the map somebody asked to see
+    @Published var look: String?
     private let file = URL.documentsDirectory.appending(path: "journey.json")
 
     init() {
         let store = UserDefaults.standard
         adventure = store.string(forKey: "adventure").flatMap { Adventures.find($0) == nil ? nil : $0 }
-        party = store.string(forKey: "party").flatMap { Party(rawValue: $0) } ?? .two
+        party = store.string(forKey: "party").flatMap { Party(rawValue: $0) } ?? .kids
         welcomed = store.bool(forKey: "welcomed")
         misty = !store.bool(forKey: "noMist")
         if let data = try? Data(contentsOf: file), let old = try? JSONDecoder().decode(Saved.self, from: data) {

@@ -10,6 +10,15 @@ struct Lead: Hashable, Identifiable {
 
 enum Leads {
     static let all: [String: [Lead]] = [
+        "rhymer": [Lead(to: "leaderfoot", why: "The bridge he said would be there"), Lead(to: "melrose", why: "A king's heart, just down the hill")],
+        "leaderfoot": [Lead(to: "scottsview", why: "Up the hill, to see it all from above"), Lead(to: "melrose", why: "Find the pig on the roof")],
+        "melrose": [Lead(to: "rhymer", why: "Up towards the hills, a man and a fairy queen"), Lead(to: "wallace", why: "The king's friend, nine metres tall")],
+        "wallace": [Lead(to: "scottsview", why: "A mile up the road, and you can stay in the car"), Lead(to: "leaderfoot", why: "Nineteen thin legs in a river")],
+        "scottsview": [Lead(to: "wallace", why: "A giant, hiding in the trees"), Lead(to: "rhymer", why: "Under those hills, a way in to fairyland")],
+        "beargates": [Lead(to: "cheesewell", why: "Fairies, up on the moor above here"), Lead(to: "polishmap", why: "All of Scotland, in a garden")],
+        "manorkirk": [Lead(to: "stobo", why: "Over the hill, a wizard in a window"), Lead(to: "viaduct", why: "Back towards Peebles, an old railway")],
+        "greymare": [Lead(to: "merlin", why: "Over the hills, where the wizard is buried"), Lead(to: "beargates", why: "Gates that have been shut for 200 years")],
+        "siccar": [Lead(to: "knockan", why: "The other end of Scotland, and another argument in stone"), Lead(to: "leaderfoot", why: "Inland, over the Tweed")],
         "stobo": [Lead(to: "altarstone", why: "Where the window says it happened"), Lead(to: "lynekirk", why: "An even smaller church")],
         "altarstone": [Lead(to: "tinnis", why: "The king's fort, just down the valley"), Lead(to: "stobo", why: "The window with Merlin in it")],
         "tinnis": [Lead(to: "merlin", why: "Down by the river, where the story ends"), Lead(to: "altarstone", why: "Back up the valley, a witch's scratches")],

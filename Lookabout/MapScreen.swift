@@ -28,6 +28,7 @@ struct MapScreen: View {
                 trails: journey.trails, trailCount: journey.steps.count, target: journey.target?.coordinate, covered: barHeight + 96, picked: pick, moved: moved)
             .ignoresSafeArea()
             .grayscale(real ? 0 : 1).brightness(real ? 0 : -0.1).contrast(real ? 1 : 1.35)
+            .overlay { MapColour(driver: driver).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
             .safeAreaInset(edge: .top) { header }
             .safeAreaInset(edge: .bottom) {
                 Group {
@@ -55,6 +56,13 @@ struct MapScreen: View {
                 if !placed, location.location == nil, let adventure { frame(adventure) }
             }
             .onChange(of: journey.welcomed) { _, done in if done { location.start() } }
+            .onChange(of: journey.look, initial: true) { _, id in
+                guard let id, let wanted = Areas.all.first(where: { $0.id == id }) else { return }
+                placed = true
+                driver.follows = false
+                journey.look = nil
+                driver.frame(wanted.shapes.flatMap { $0 })
+            }
             .sensoryFeedback(.success, trigger: journey.visited.count)
             .sensoryFeedback(.impact(weight: .light), trigger: journey.cleared.count)
             .sensoryFeedback(.selection, trigger: area?.id)
@@ -67,6 +75,13 @@ struct MapScreen: View {
 
     // MARK: What is on the map
 
+    /// The next one on the day out you picked, or the one you asked to be led to
+    private var nextUp: Place? {
+        if let target = journey.target { return target }
+        guard let adventure, adventure.trip != nil else { return nil }
+        return adventure.places.first { journey.visited[$0.id] == nil }
+    }
+
     private var pins: [Pin] {
         let today = adventure
         let wanted = Set(today?.places.map(\.id) ?? [])
@@ -76,7 +91,7 @@ struct MapScreen: View {
             return Pin(id: place.id, name: place.name, symbol: place.symbol, latitude: place.latitude, longitude: place.longitude,
                        kind: Hills.find(place.id) == nil ? .place : .hill, visited: visited, saved: saved,
                        hidden: journey.misty && !visited && !journey.isClear(place.coordinate), wanted: wanted.contains(place.id) || card?.id == place.id || journey.following == place.id,
-                       stop: (today?.trip?.stops.firstIndex(of: place.id)).map { $0 + 1 })
+                       next: place.id == nextUp?.id, stop: (today?.trip?.stops.firstIndex(of: place.id)).map { $0 + 1 })
         }
         list += Areas.all.map { Pin(id: "area-" + $0.id, name: $0.name, symbol: "", latitude: $0.label.latitude, longitude: $0.label.longitude, kind: .area(level: $0.level)) }
         list += journey.foundAt.compactMap { id, spot in
@@ -239,7 +254,7 @@ struct MapScreen: View {
         if let next {
             Button { goTo(next) } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: next.symbol).font(.headline).foregroundStyle(.black).frame(width: 44, height: 44).background(.white, in: Circle())
+                    Image(systemName: next.symbol).font(.headline).foregroundStyle(.black).frame(width: 44, height: 44).background(Paper.gorse, in: Circle())
                     VStack(alignment: .leading, spacing: 1) {
                         Text(next.name).font(.headline).lineLimit(1)
                         Text([location.distanceText(to: next.coordinate), "Clears \(Int(next.sight / 1000)) km"].compactMap { $0 }.joined(separator: "  ")).font(.subheadline).opacity(0.8)
@@ -301,7 +316,7 @@ struct MapScreen: View {
 
     private func followBar(_ place: Place) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: "location.north.fill").font(.title3).rotationEffect(.degrees(location.relativeBearing(to: place.coordinate) ?? 0))
+            Image(systemName: "location.north.fill").font(.title3).foregroundStyle(Paper.gorse).rotationEffect(.degrees(location.relativeBearing(to: place.coordinate) ?? 0))
             VStack(alignment: .leading, spacing: 1) {
                 Text(place.name).font(.headline)
                 Text(location.distanceText(to: place.coordinate) ?? "Finding where you are").font(.subheadline).opacity(0.75)
@@ -344,7 +359,7 @@ struct ArrivedScreen: View {
                     }
                     if finished, let trip = Adventures.find(journey.adventure) { Text("That's all of \(trip.title). It's in your log.").font(.title3.weight(.semibold)) }
                     FindsRow(finds: Finds.at(place.id), title: journey.party == .kids ? "Who finds one first?" : "Look for these")
-                    if !place.story.isEmpty { Button { telling = true } label: { Label("Start the story", systemImage: "play.fill") }.buttonStyle(SolidButton()) }
+                    if !place.story.isEmpty { Button { telling = true } label: { Label("Start the story", systemImage: "play.fill") }.buttonStyle(GoButton()) }
                     if let after { Button { journey.following = after.id; journey.tab = .map; dismiss() } label: { Label("Next: \(after.name)", systemImage: "location.north") }.buttonStyle(QuietButton()) }
                     Button("Go and look") { dismiss() }.buttonStyle(QuietButton())
                 }

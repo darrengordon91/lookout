@@ -1,7 +1,8 @@
+import CoreLocation
 import PhotosUI
 import SwiftUI
 
-/// Everything you can collect. Black and white until you find it, then in colour.
+/// Everything you can collect, first by where you are and then by kind.
 struct CollectionsScreen: View {
     @EnvironmentObject private var world: World
     @EnvironmentObject private var journey: Journey
@@ -16,8 +17,10 @@ struct CollectionsScreen: View {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Collection").font(.scaled(40, .bold))
-                        Text("Find something and it turns to colour. Take your own photo and it's yours.").font(.scaled(19)).foregroundStyle(Paper.quiet)
+                        Text("\(Finds.all.count) things to find. Take your own photo and it takes the place of ours.").font(.scaled(19)).foregroundStyle(Paper.quiet)
                     }
+                    RegionsRow()
+                    Heading("By kind")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(FindSet.allCases) { set in
                             NavigationLink { FindGrid(set: set) } label: {
@@ -45,7 +48,7 @@ struct CollectionsScreen: View {
     }
 
     private func cover(_ title: String, done: Int, of total: Int, url: URL?) -> some View {
-        PlacePhoto(url: url).overlay { if url == nil { Image(systemName: "beach.umbrella").font(.largeTitle).foregroundStyle(Paper.quiet) } }.frame(height: 190).grayscale(done > 0 ? 0 : 1)
+        PlacePhoto(url: url).overlay { if url == nil { Image(systemName: "beach.umbrella").font(.largeTitle).foregroundStyle(Paper.quiet) } }.frame(height: 190)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -55,6 +58,118 @@ struct CollectionsScreen: View {
                 .foregroundStyle(.white).padding(14)
             }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// How far you are through the set, once you have found one of it
+struct SetProgress: View {
+    let set: FindSet
+    @EnvironmentObject private var journey: Journey
+
+    var body: some View {
+        let done = set.finds.filter { journey.found[$0.id] != nil }.count
+        VStack(alignment: .leading, spacing: 10) {
+            Text(done == set.finds.count ? "That's all of them. \(set.rawValue), complete." : "\(done) of \(set.finds.count) \(set.rawValue.lowercased())").font(.title3.weight(.bold))
+            ProgressLine(done: done, total: set.finds.count)
+        }
+        .padding(18).background(Paper.mist, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// The places round you, and how much of each one you have uncovered.
+struct RegionsRow: View {
+    @EnvironmentObject private var journey: Journey
+    @EnvironmentObject private var world: World
+    @EnvironmentObject private var location: LocationModel
+    @State private var open: Area?
+
+    private var areas: [Area] {
+        let list = Areas.assynt.filter { !$0.places.isEmpty }
+        guard let here = location.location else { return list }
+        return list.sorted { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lon)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lon)) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Heading(location.location == nil ? "By place" : "Round here")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(areas) { area in
+                        let places = area.places, secrets = area.secrets
+                        let done = places.filter { journey.visited[$0.id] != nil }.count + secrets.filter { journey.found[$0.id] != nil }.count
+                        Button { open = area } label: {
+                            PlacePhoto(url: places.lazy.compactMap { world.photos(for: $0).first?.url }.first).frame(width: 250, height: 210)
+                                .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom) }
+                                .overlay(alignment: .bottomLeading) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text(area.name).font(.title3.weight(.bold)).multilineTextAlignment(.leading)
+                                        GeometryReader { box in
+                                            ZStack(alignment: .leading) {
+                                                Capsule().fill(.white.opacity(0.3))
+                                                Capsule().fill(Paper.gorse).frame(width: box.size.width * CGFloat(done) / CGFloat(max(1, places.count + secrets.count)))
+                                            }
+                                        }
+                                        .frame(height: 6)
+                                        Text("\(done) of \(places.count + secrets.count)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                                    }
+                                    .foregroundStyle(.white).padding(16)
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+        .fullScreenCover(item: $open) { RegionPage(area: $0) }
+    }
+}
+
+struct RegionPage: View {
+    let area: Area
+    @EnvironmentObject private var journey: Journey
+    @EnvironmentObject private var world: World
+    @Environment(\.dismiss) private var dismiss
+    @State private var place: Place?
+    private let columns = [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
+
+    var body: some View {
+        let places = area.places, secrets = area.secrets
+        ScrollView {
+            VStack(alignment: .leading, spacing: 34) {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(area.name).font(.scaled(42, .bold)).padding(.trailing, 50)
+                    FigureRow(figures: [
+                        Figure(value: "\(Int(((journey.shares[area.id] ?? 0) * 100).rounded(.down)))%", label: "Map clear"),
+                        Figure(value: "\(places.filter { journey.visited[$0.id] != nil }.count) of \(places.count)", label: "Places"),
+                        Figure(value: "\(secrets.filter { journey.found[$0.id] != nil }.count) of \(secrets.count)", label: "Secrets")])
+                }
+                VStack(alignment: .leading, spacing: 14) {
+                    Heading("Places")
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                        ForEach(places) { item in
+                            Button { place = item } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Color.clear.aspectRatio(1, contentMode: .fit)
+                                        .overlay { if let photo = world.photos(for: item).first { PlacePhoto(url: photo.url) } else { FromAbove(place: item) } }
+                                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                        .overlay(alignment: .topTrailing) { if journey.visited[item.id] != nil { FoundTick().padding(8) } }
+                                    Text(item.name).font(.headline).multilineTextAlignment(.leading).lineLimit(2)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                FindsRow(finds: secrets, title: "Secrets")
+                Button { journey.adventure = nil; journey.look = area.id; journey.tab = .map; dismiss() } label: { Label("Show it on the map", systemImage: "map") }.buttonStyle(QuietButton())
+            }
+            .padding(20)
+        }
+        .background(.white)
+        .overlay(alignment: .topTrailing) { RoundButton(symbol: "xmark", label: "Close") { dismiss() }.padding(.horizontal, 16) }
+        .fullScreenCover(item: $place) { PlacePages(place: $0) }
     }
 }
 
@@ -107,12 +222,14 @@ struct FindTile: View {
         VStack(alignment: .leading, spacing: 8) {
             Color.clear.aspectRatio(1, contentMode: .fit)
                 .overlay { FindPicture(find: find) }
-                .grayscale(found ? 0 : 1)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(alignment: .topTrailing) {
-                    if found { Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.black, .white).padding(8) }
+                    if found { FoundTick().padding(8) }
                 }
-            Text(find.name).font(.headline).multilineTextAlignment(.leading).lineLimit(2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(find.number).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Paper.quiet)
+                Text(find.name).font(.headline).multilineTextAlignment(.leading).lineLimit(2)
+            }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(found ? "\(find.name), found" : find.name)
     }
@@ -155,28 +272,30 @@ struct FindScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    FindPicture(find: find).frame(height: 400).clipped().grayscale(date == nil ? 1 : 0)
+                    FindPicture(find: find).frame(height: 400).clipped()
                     if journey.photo(of: find) == nil, let photo = world.photo(of: find) {
                         Link("\(photo.credit), \(photo.licence)", destination: photo.page).font(.caption).foregroundStyle(Paper.quiet).lineLimit(1).padding(.horizontal, 20)
                     }
                 }
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 4) {
+                        Text(find.number).font(.headline).monospacedDigit().foregroundStyle(Paper.quiet)
                         Text(find.name).font(.scaled(38, .bold))
                         Text(find.note).font(.title3).foregroundStyle(Paper.quiet)
                     }
                     Text(find.text).font(.scaled(21)).lineSpacing(6)
                     VStack(spacing: 10) {
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button { camera = true } label: { Label(date == nil ? "Photograph it" : "Take a better photo", systemImage: "camera") }.buttonStyle(SolidButton())
+                            Button { camera = true } label: { Label(date == nil ? "Photograph it" : "Take a better photo", systemImage: "camera") }.buttonStyle(GoButton())
                         } else {
-                            PhotosPicker(selection: $picked, matching: .images) { Label("Add my photo", systemImage: "photo") }.buttonStyle(SolidButton())
+                            PhotosPicker(selection: $picked, matching: .images) { Label("Add my photo", systemImage: "photo") }.buttonStyle(GoButton())
                         }
                         Button { withAnimation(.easeInOut(duration: 0.6)) { journey.setFound(find, date == nil) } } label: {
                             Text(date.map { "Found on " + $0.formatted(.dateTime.day().month().year()) } ?? "I found one")
                         }
                         .buttonStyle(QuietButton())
                     }
+                    if date != nil { SetProgress(set: find.set) }
                     if let page = world.entries[find.look]?.page { Link("More about it on Wikipedia", destination: page).font(.headline).underline() }
                     if !find.places.isEmpty { VStack(alignment: .leading, spacing: 12) {
                         Heading("Where to look")
@@ -264,9 +383,8 @@ struct PlaceGrid: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Color.clear.aspectRatio(1, contentMode: .fit)
                                     .overlay { PlacePhoto(url: world.photos(for: place).first?.url) }
-                                    .grayscale(been ? 0 : 1)
                                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                    .overlay(alignment: .topTrailing) { if been { Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.black, .white).padding(8) } }
+                                    .overlay(alignment: .topTrailing) { if been { FoundTick().padding(8) } }
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(place.name).font(.headline).multilineTextAlignment(.leading).lineLimit(2)
                                     if let far = location.distanceText(to: place.coordinate) { Text(far).font(.subheadline).foregroundStyle(Paper.quiet) }

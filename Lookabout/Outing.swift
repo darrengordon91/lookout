@@ -16,7 +16,7 @@ struct WelcomeScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Who's going exploring?").font(.headline)
                     ForEach(Party.allCases) { party in
-                        Button { journey.party = party; withAnimation { journey.welcomed = true } } label: { PartyRow(party: party, on: false) }.buttonStyle(.plain)
+                        Button { journey.party = party; withAnimation { journey.welcomed = true } } label: { PartyRow(party: party, on: party == .kids) }.buttonStyle(.plain)
                     }
                     Text("You can change this whenever you like.").font(.subheadline).foregroundStyle(Paper.quiet).padding(.top, 4)
                 }
@@ -40,9 +40,9 @@ struct PartyRow: View {
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(on ? .white : .black)
+        .foregroundStyle(.black)
         .padding(.vertical, 18).padding(.horizontal, 10)
-        .background(on ? .black : Paper.mist, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(on ? Paper.gorse : Paper.mist, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(Rectangle())
     }
 }
@@ -168,8 +168,8 @@ struct SpotScreen: View {
 
     private var sets: [FindSet] {
         switch journey.party {
-        case .two: [.animal, .castle, .bird, .shore, .rock, .plant]
-        case .camera: [.bird, .plant, .animal, .shore, .rock, .castle]
+        case .two, .solo: [.animal, .castle, .bird, .shore, .rock, .plant, .wood]
+        case .camera: [.bird, .plant, .animal, .shore, .rock, .castle, .wood]
         case .kids: [.castle, .shore, .animal, .bird, .plant, .rock]
         }
     }
@@ -214,21 +214,27 @@ struct TodayRow: View {
         Group {
             switch journey.party {
             case .camera:
-                FindsRow(finds: (FindSet.bird.finds + FindSet.plant.finds).filter(\.isAbout).sorted { ($0.months == nil ? 1 : 0) < ($1.months == nil ? 1 : 0) }, title: "About in " + Date().formatted(.dateTime.month(.wide)))
+                FindsRow(finds: (FindSet.bird.finds + FindSet.plant.finds + FindSet.wood.finds).filter(\.isAbout).sorted { ($0.months == nil ? 1 : 0) < ($1.months == nil ? 1 : 0) }, title: "About in " + Date().formatted(.dateTime.month(.wide)))
             case .kids:
                 FindsRow(finds: three, title: "Three to find today")
-            case .two:
+            case .two, .solo:
                 if let beacon { beaconCard(beacon) }
             }
         }
         .fullScreenCover(item: $open) { PlacePages(place: $0) }
     }
 
+    /// Nobody finds a seal in the hills
+    private var inland: Bool {
+        guard let here = location.location else { return true }
+        return here.distance(from: CLLocation(latitude: 55.65, longitude: -3.0)) < 60_000
+    }
+
     /// The same three all day, and different ones tomorrow
     private var three: [Find] {
         let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
-        return [FindSet.animal, .bird, .shore].map { set in
-            let list = set.finds.filter(\.isAbout)
+        return [FindSet.animal, .bird, .wood].map { set in
+            let list = set.finds.filter { $0.isAbout && !(inland && Finds.seaside.contains($0.id)) }
             return list[day % list.count]
         }
     }
