@@ -36,6 +36,9 @@ enum Category: String, CaseIterable, Identifiable {
     case rock = "Shore and rock"
     case wild = "Woods"
     case hill = "Mountains"
+    case beach = "Beaches"
+    case bird = "Places for birds"
+    case flower = "Gardens and flowers"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -44,6 +47,9 @@ enum Category: String, CaseIterable, Identifiable {
         case .rock: "water.waves"
         case .wild: "leaf"
         case .hill: "mountain.2"
+        case .beach: "beach.umbrella"
+        case .bird: "bird"
+        case .flower: "camera.macro"
         }
     }
     /// The land and the photos bring the colour
@@ -84,7 +90,11 @@ struct Peak: Identifiable, Hashable {
 enum Region {
     /// Filled in once their positions have been looked up.
     static var castles: [Place] = []
-    static var places: [Place] { assynt + castles.filter { $0.wiki != "Ardvreck Castle" } }
+    static var places: [Place] { assynt + castles.filter { $0.wiki != "Ardvreck Castle" } + wider + beaches }
+    /// Bird places and gardens, once looked up
+    static var wider: [Place] = []
+    /// Beaches seen so far, and any you saved or stood on
+    static var beaches: [Place] = []
 
     static let assynt: [Place] = first + Assynt.more
 

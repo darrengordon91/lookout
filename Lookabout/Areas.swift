@@ -22,7 +22,7 @@ struct Area: Identifiable, Decodable {
 
     var places: [Place] {
         level == 1 ? Region.assynt.filter { Within.area[$0.id] == id }
-                   : Region.places.filter { $0.category == .castle && $0.kind.hasSuffix(id) || (id == "Highlands" && $0.id == "ardvreck") }
+                   : Region.places.filter { $0.kind.hasSuffix(id) || (id == "Highlands" && $0.id == "ardvreck") }
     }
 
     func contains(_ point: CLLocationCoordinate2D) -> Bool {

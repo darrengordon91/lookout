@@ -7,10 +7,13 @@ Run `./ship.sh` on the Mac. It pulls `main`, builds, and uploads to TestFlight (
 This repository is public. Never commit keys, passwords, personal details or anyone's location.
 
 ## Shape of the app
-- **Map**: outlined areas that change with zoom, mountains drawn as their own outlines. One adventure at a time, or everything.
-- **Adventures** (`Adventures.swift`): castles, mountains, sea, people, wildlife, rocks. Mountains are one of six, not the point of the app.
-- **Collection**: rocks, birds, animals, plants, places. Black and white until found, then colour. Your own photo replaces ours.
-- **A landmark** (`PlaceScreen.swift`, `Mountains.swift`) opens on a full page, then its story (`TellScreen.swift`). `Tell.swift` picks what is behind each part: real ground, a voyage, a photo, a 3D mountain, a 3D building, bars to scale, a lighthouse.
+- **Map** (`MapScreen.swift`, `GameMap.swift`, `Mist.swift`): an `MKMapView`, not the SwiftUI map, because it has to stay smooth. The ground is under mist until you go there. It is cut into patches about 1.2 km across (`Patches`); entering one clears all of it. Reaching a place clears further, by how far you would see from it (`Place.sight`). `Height` decides what shows at each zoom. `shade.bin` is our own hill shading.
+- **Who is out** (`Party`): two of us, me and my camera, with the kids. It changes what comes first, never what you can do.
+- **Adventures**: castles, mountains, beaches, birds, flowers, animals, people, rocks. One at a time on the map.
+- **Collection**: 71 things to find. Black and white until found, then colour. Your own photo goes on the map where you took it.
+- **Search**: finds and saves any place, even in the mist. Beaches come from Apple Maps as you look around (`BeachFinder`); only ones you save or reach are kept. Castles, bird places and gardens are looked up on Wikipedia by name (`Castles.swift`, `Wider.swift`).
+- **A landmark** opens on a full page, then its story (`TellScreen.swift`, `Tell.swift`).
+- In a debug build, press and hold the map to pretend you are there.
 
 ## Design
 - Black, white and grey only (`Theme.swift`). Colour comes from photos and the real ground. No blue in the interface.
@@ -28,7 +31,7 @@ This repository is public. Never commit keys, passwords, personal details or any
 
 ## Models
 - `ardvreck.usdz`, `broch.usdz`: real scale in metres, Y up, north is -Z. Made by `tools/model.py`.
-- Mountains: 2 units wide, Y up, north is -Z. Made by `tools/mountains/relief.py` (`pip install bpy numpy scipy pillow`), which also draws the `-face.jpg` pictures. Heights from Terrain Tiles on AWS.
+- Mountains: 2 units wide, Y up, north is -Z. Made by `tools/mountains/relief.py` (`pip install bpy numpy scipy pillow`), which also draws the `-face.jpg` pictures. `shade.py` makes `shade.bin` and `mist.png`, `shapes.py` makes `areas.json`. Heights from Terrain Tiles on AWS.
 
 ## Good to know
 - Long map animations finish early. To turn slowly, set the camera a little at a time, as `TellScreen` does.

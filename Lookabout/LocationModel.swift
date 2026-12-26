@@ -5,6 +5,17 @@ final class LocationModel: NSObject, ObservableObject, CLLocationManagerDelegate
     @Published var location: CLLocation?
     @Published var heading: Double?
     @Published var status: CLAuthorizationStatus = .notDetermined
+    /// Called for every new position, on screen or not
+    var moved: ((CLLocation) -> Void)?
+    /// Keep going with the screen off. The phone shows its own sign while this is on.
+    @Published var pocket = false {
+        didSet {
+            manager.allowsBackgroundLocationUpdates = pocket
+            manager.showsBackgroundLocationIndicator = pocket
+            manager.pausesLocationUpdatesAutomatically = !pocket
+            if pocket { start() }
+        }
+    }
     private let manager = CLLocationManager()
 
     override init() {
@@ -14,7 +25,12 @@ final class LocationModel: NSObject, ObservableObject, CLLocationManagerDelegate
         manager.headingFilter = 3
         manager.activityType = .fitness
         status = manager.authorizationStatus
+        #if DEBUG
+        NotificationCenter.default.addObserver(forName: .init("pretend"), object: nil, queue: .main) { [weak self] note in if let spot = note.object as? CLLocation { self?.set(spot) } }
+        #endif
     }
+
+    private func set(_ latest: CLLocation) { location = latest; moved?(latest) }
 
     func start() {
         if manager.authorizationStatus == .notDetermined {
@@ -33,7 +49,7 @@ final class LocationModel: NSObject, ObservableObject, CLLocationManagerDelegate
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        if let latest = locations.last, latest.horizontalAccuracy >= 0 { location = latest }
+        if let latest = locations.last, latest.horizontalAccuracy >= 0 { set(latest) }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}

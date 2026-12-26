@@ -7,6 +7,13 @@ enum Paper {
     static let quiet = Color(white: 0.42)
 }
 
+extension Font {
+    /// Follows the text size set on the phone, up to a point
+    static func scaled(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: min(UIFontMetrics.default.scaledValue(for: size), size * (size > 28 ? 1.2 : 1.45)), weight: weight)
+    }
+}
+
 struct SolidButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).foregroundStyle(.white)
@@ -34,7 +41,7 @@ struct RoundButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
+            Image(systemName: symbol).font(.scaled(18, .semibold))
                 .foregroundStyle(on ? .white : .black)
                 .frame(width: 48, height: 48)
                 .background(on ? .black : .white, in: Circle())
@@ -48,7 +55,7 @@ struct RoundButton: View {
 struct Heading: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.system(size: 28, weight: .bold)).accessibilityAddTraits(.isHeader) }
+    var body: some View { Text(text).font(.scaled(28, .bold)).accessibilityAddTraits(.isHeader) }
 }
 
 struct ProgressLine: View {

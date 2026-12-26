@@ -22,6 +22,7 @@ struct LookaboutApp: App {
 
 struct Tabs: View {
     @EnvironmentObject private var journey: Journey
+    @EnvironmentObject private var location: LocationModel
 
     var body: some View {
         TabView(selection: $journey.tab) {
@@ -29,5 +30,7 @@ struct Tabs: View {
             AdventuresScreen().tabItem { Label("Adventures", systemImage: "signpost.right") }.tag(Journey.Tab.adventures)
             CollectionsScreen().tabItem { Label("Collection", systemImage: "square.grid.2x2") }.tag(Journey.Tab.collection)
         }
+        .onAppear { location.moved = { [journey] in journey.moved(to: $0) } }
+        .fullScreenCover(isPresented: Binding(get: { !journey.welcomed }, set: { _ in })) { WelcomeScreen() }
     }
 }

@@ -8,15 +8,15 @@ struct CollectionsScreen: View {
     @State private var notebook = false
     @State private var credits = false
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    private let columns = [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Collection").font(.system(size: 40, weight: .bold))
-                        Text("Find something and it turns to colour. Take your own photo and it's yours.").font(.system(size: 19)).foregroundStyle(Paper.quiet)
+                        Text("Collection").font(.scaled(40, .bold))
+                        Text("Find something and it turns to colour. Take your own photo and it's yours.").font(.scaled(19)).foregroundStyle(Paper.quiet)
                     }
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(FindSet.allCases) { set in
@@ -24,7 +24,7 @@ struct CollectionsScreen: View {
                                 cover(set.rawValue, done: set.finds.filter { journey.found[$0.id] != nil }.count, of: set.finds.count, url: set.finds.lazy.compactMap { world.photo(of: $0)?.url }.first)
                             }
                         }
-                        ForEach([Category.castle, .hill, .built, .rock, .wild]) { item in
+                        ForEach([Category.castle, .hill, .bird, .flower, .beach, .built, .rock, .wild].filter { item in Region.places.contains { $0.category == item } }) { item in
                             let list = Region.places.filter { $0.category == item }
                             NavigationLink { PlaceGrid(category: item) } label: {
                                 cover(item.rawValue, done: list.filter { journey.visited[$0.id] != nil }.count, of: list.count, url: list.lazy.compactMap { world.photos(for: $0).first?.url }.first)
@@ -45,12 +45,12 @@ struct CollectionsScreen: View {
     }
 
     private func cover(_ title: String, done: Int, of total: Int, url: URL?) -> some View {
-        PlacePhoto(url: url).frame(height: 190).grayscale(done > 0 ? 0 : 1)
+        PlacePhoto(url: url).overlay { if url == nil { Image(systemName: "beach.umbrella").font(.largeTitle).foregroundStyle(Paper.quiet) } }.frame(height: 190).grayscale(done > 0 ? 0 : 1)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.title3.weight(.bold)).multilineTextAlignment(.leading)
-                    Text("\(done) of \(total)").font(.subheadline.weight(.semibold)).monospacedDigit().opacity(0.85)
+                    Text(title == Category.beach.rawValue ? "\(done) so far" : "\(done) of \(total)").font(.subheadline.weight(.semibold)).monospacedDigit().opacity(0.85)
                 }
                 .foregroundStyle(.white).padding(14)
             }
@@ -62,7 +62,7 @@ struct FindGrid: View {
     let set: FindSet
     @EnvironmentObject private var journey: Journey
     @State private var open: Find?
-    private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+    private let columns = [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
 
     var body: some View {
         let done = set.finds.filter { journey.found[$0.id] != nil }.count
@@ -88,7 +88,7 @@ struct GridHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 36, weight: .bold))
+                Text(title).font(.scaled(36, .bold))
                 Spacer()
                 Text("\(done) of \(total)").font(.headline).foregroundStyle(Paper.quiet).monospacedDigit()
             }
@@ -156,10 +156,10 @@ struct FindScreen: View {
                 }
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(find.name).font(.system(size: 38, weight: .bold))
+                        Text(find.name).font(.scaled(38, .bold))
                         Text(find.note).font(.title3).foregroundStyle(Paper.quiet)
                     }
-                    Text(find.text).font(.system(size: 21)).lineSpacing(6)
+                    Text(find.text).font(.scaled(21)).lineSpacing(6)
                     VStack(spacing: 10) {
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
                             Button { camera = true } label: { Label(date == nil ? "Photograph it" : "Take a better photo", systemImage: "camera") }.buttonStyle(SolidButton())
@@ -171,7 +171,8 @@ struct FindScreen: View {
                         }
                         .buttonStyle(QuietButton())
                     }
-                    VStack(alignment: .leading, spacing: 12) {
+                    if let page = world.entries[find.look]?.page { Link("More about it on Wikipedia", destination: page).font(.headline).underline() }
+                    if !find.places.isEmpty { VStack(alignment: .leading, spacing: 12) {
                         Heading("Where to look")
                         ForEach(find.places.compactMap { id in Region.assynt.first { $0.id == id } }) { place in
                             Button { open = place } label: {
@@ -185,7 +186,7 @@ struct FindScreen: View {
                             }
                             .buttonStyle(.plain)
                         }
-                    }
+                    } }
                 }
                 .padding(.horizontal, 20).padding(.bottom, 30)
             }
@@ -231,7 +232,7 @@ struct PlaceGrid: View {
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var location: LocationModel
     @State private var open: Place?
-    private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+    private let columns = [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
 
     private var places: [Place] {
         let list = Region.places.filter { $0.category == category }
@@ -284,14 +285,15 @@ struct CreditsScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Where it all comes from").font(.system(size: 32, weight: .bold))
+                Text("Where it all comes from").font(.scaled(32, .bold))
                 Text("Stories and facts are written from the sources listed on each page. Legends and arguments are marked.")
                 Text("Castle pages use text from Wikipedia, under CC BY-SA 4.0. Photos come from Wikimedia Commons, with a credit under each one.")
                 Text("Mountain shapes: Terrain Tiles on AWS. Europe terrain data produced using Copernicus data and information funded by the European Union, EU-DEM layers. United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved.")
                 Text("Area outlines: contains National Statistics and Ordnance Survey data © Crown copyright and database right. The lines between areas inside Assynt are ours, to make it easier to explore. They are not official.")
+                Text("Beaches and town names come from Apple Maps, which is told which part of the map is on screen.")
                 Text("Your visits, finds, photos, drawings and location stay on this phone.")
             }
-            .font(.system(size: 18)).lineSpacing(5).padding(24).frame(maxWidth: .infinity, alignment: .leading)
+            .font(.scaled(18)).lineSpacing(5).padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(.white).presentationDragIndicator(.visible)
     }

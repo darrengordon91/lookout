@@ -2,194 +2,207 @@ import MapKit
 import SwiftUI
 
 struct MapScreen: View {
-    enum Zoom { case country, region, close }
-
     @EnvironmentObject private var location: LocationModel
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var world: World
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var camera: MapCameraPosition = .camera(MapScreen.opening)
-    @State private var selection: String?
+    @StateObject private var driver = MapDriver()
     @State private var card: Place?
     @State private var open: Place?
     @State private var satellite = false
     @State private var showHorizon = false
-    @State private var flying = false
-    @State private var landed: Place?
-    @State private var zoom = Zoom.region
+    @State private var searching = false
+    @State private var spotting = false
+    @State private var photo: Find?
     @State private var area: Area?
-
-    private static let opening = MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 58.135, longitude: -5.13), distance: 82000, heading: 0, pitch: 35)
-
-    var body: some View {
-        Map(position: $camera, selection: $selection) {
-            outlines
-            trails
-            places
-            UserAnnotation()
-        }
-        .mapStyle(real ? .imagery(elevation: .realistic) : .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
-        .grayscale(real ? 0 : 1)
-        .onMapCameraChange(frequency: .onEnd) { moved($0.camera) }
-        .safeAreaInset(edge: .top) { header }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                if let card { placeCard(card) } else if let target = journey.target { followBar(target) } else if let adventure { questBar(adventure) } else if zoom != .country { flightButton }
-            }
-            .padding(.horizontal, 14).padding(.bottom, 10)
-        }
-        .overlay(alignment: .trailing) { tools }
-        .onChange(of: selection) { _, id in select(id) }
-        .onReceive(location.$location) { if let latest = $0 { journey.moved(to: latest) } }
-        .onAppear {
-            location.start()
-            if area == nil, let adventure { camera = Self.all(of: adventure) }
-        }
-        .onChange(of: journey.adventure) { _, id in
-            card = nil
-            if let picked = Adventures.find(id) { withAnimation(.easeInOut(duration: 1.6)) { camera = Self.all(of: picked) } } else { home() }
-        }
-        .task { await world.load() }
-        .sensoryFeedback(.success, trigger: journey.visited.count)
-        .sensoryFeedback(.selection, trigger: area?.id)
-        .fullScreenCover(item: $open) { PlacePages(place: $0) }
-        .sheet(item: $journey.arrived) { ArrivedScreen(place: $0) }
-        .fullScreenCover(isPresented: $showHorizon) { HorizonScreen() }
-        .fullScreenCover(isPresented: $flying, onDismiss: { open = landed; landed = nil }) { FlightScreen { landed = $0 } }
-    }
-
-    // MARK: On the map
-
-    @MapContentBuilder private var outlines: some MapContent {
-        ForEach(zoom == .country ? Areas.scotland : Areas.assynt) { item in
-            let here = item.id == area?.id
-            ForEach(Array(item.shapes.enumerated()), id: \.offset) { _, shape in
-                MapPolygon(coordinates: shape)
-                    .foregroundStyle(ink.opacity(here || zoom == .close ? 0 : 0.09))
-                    .stroke(ink.opacity(here ? 1 : 0.55), lineWidth: here ? 3 : 1.2)
-            }
-            if zoom != .close, journey.adventure == nil, !(here && zoom == .region) {
-                Annotation("", coordinate: item.label, anchor: .center) { AreaLabel(area: item, here: here, light: real) }
-                    .tag("area-" + item.id)
-            }
-        }
-    }
-
-    @MapContentBuilder private var trails: some MapContent {
-        ForEach(Array(journey.trails.enumerated()), id: \.offset) { _, line in
-            MapPolyline(coordinates: line).stroke(ink, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [1, 8]))
-        }
-        if let here = location.location, let target = journey.target {
-            MapPolyline(coordinates: [here.coordinate, target.coordinate]).stroke(ink, lineWidth: 3)
-        }
-    }
-
-    @MapContentBuilder private var places: some MapContent {
-        ForEach(shown) { place in
-            if let hill = Hills.find(place.id), zoom != .country {
-                Annotation("", coordinate: place.coordinate, anchor: hill.id == "Conival" ? .bottomTrailing : hill.id == "Ben More Assynt" ? .bottomLeading : .bottom) {
-                    HillMark(hill: hill, climbed: journey.visited[place.id] != nil, light: real, large: zoom == .close || journey.adventure == "mountains")
-                }
-                .tag(place.id)
-            } else {
-                Annotation(place.name, coordinate: place.coordinate, anchor: .center) {
-                    PlacePin(place: place, visited: journey.visited[place.id] != nil, selected: card?.id == place.id, small: zoom != .close)
-                }
-                .annotationTitles(zoom == .close ? .automatic : .hidden)
-                .tag(place.id)
-            }
-        }
-    }
-
-    /// Pick a mountain and the real ground comes up in 3D
-    private var real: Bool { satellite || card?.category == .hill }
-    private var ink: Color { real ? .white : .black }
+    @State private var centre: CLLocationCoordinate2D?
+    @State private var height = 1_250_000.0
+    @State private var placed = false
+    @State private var barHeight: CGFloat = 76
 
     private var adventure: Adventure? { Adventures.find(journey.adventure) }
+    /// Pick a mountain and the real ground comes up in 3D
+    private var real: Bool { satellite || card?.category == .hill }
 
-    private var shown: [Place] {
-        if let adventure { return adventure.places }
-        return zoom == .country ? [] : Region.places
+    var body: some View {
+        GameMap(driver: driver, pins: pins, cleared: journey.cleared, misty: journey.misty, real: real, here: area?.id,
+                trails: journey.trails, trailCount: journey.steps.count, target: journey.target?.coordinate, covered: barHeight + 96, picked: pick, moved: moved)
+            .ignoresSafeArea()
+            .grayscale(real ? 0 : 1).brightness(real ? 0 : -0.1).contrast(real ? 1 : 1.35)
+            .safeAreaInset(edge: .top) { header }
+            .safeAreaInset(edge: .bottom) {
+                Group {
+                    if let card { placeCard(card) } else if let target = journey.target { followBar(target) } else { nextBar }
+                }
+                .padding(.horizontal, 14).padding(.bottom, 10)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+            }
+            .overlay(alignment: .trailing) { tools }
+            .overlay(alignment: .top) {
+                if let news = journey.news {
+                    Text(news).font(.headline).foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 11).background(.black, in: Capsule())
+                        .padding(.top, 128).transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy, value: journey.news)
+            .onReceive(location.$location) { if let latest = $0 { arrive(at: latest) } }
+            .onChange(of: journey.adventure) { _, id in
+                card = nil
+                driver.follows = false
+                if let picked = Adventures.find(id) { frame(picked) } else { nearby() }
+            }
+            .onAppear {
+                if journey.welcomed { location.start() }
+                if !placed, location.location == nil, let adventure { frame(adventure) }
+            }
+            .onChange(of: journey.welcomed) { _, done in if done { location.start() } }
+            .task { await world.load(); journey.light() }
+            .sensoryFeedback(.success, trigger: journey.visited.count)
+            .sensoryFeedback(.impact(weight: .light), trigger: journey.cleared.count)
+            .sensoryFeedback(.selection, trigger: area?.id)
+            .fullScreenCover(item: $open) { PlacePages(place: $0) }
+            .sheet(item: $journey.arrived) { ArrivedScreen(place: $0) }
+            .sheet(isPresented: $searching) { SearchScreen(pick: goTo) { town in driver.follows = false; placed = true; card = nil; driver.fly(to: town, distance: 16_000) } }
+            .sheet(isPresented: $spotting) { SpotScreen() }
+            .sheet(item: $photo) { FindScreen(find: $0) }
+            .fullScreenCover(isPresented: $showHorizon) { HorizonScreen() }
     }
 
-    // MARK: Moving
+    // MARK: What is on the map
 
-    private func moved(_ view: MapCamera) {
-        let next: Zoom = view.distance > 220_000 ? .country : view.distance > 22_000 ? .region : .close
-        let found = (next == .country ? Areas.scotland : Areas.assynt).first { $0.contains(view.centerCoordinate) }
-        if next != zoom || found?.id != area?.id {
-            withAnimation(.snappy) { zoom = next; area = found }
+    private var pins: [Pin] {
+        let today = adventure
+        let wanted = Set(today?.places.map(\.id) ?? [])
+        var list = Region.places.compactMap { place -> Pin? in
+            let saved = journey.saved.contains(place.id), visited = journey.visited[place.id] != nil
+            if today != nil, !wanted.contains(place.id), !saved { return nil }
+            return Pin(id: place.id, name: place.name, symbol: place.symbol, latitude: place.latitude, longitude: place.longitude,
+                       kind: Hills.find(place.id) == nil ? .place : .hill, visited: visited, saved: saved,
+                       hidden: journey.misty && !visited && !journey.isClear(place.coordinate), wanted: wanted.contains(place.id) || card?.id == place.id || journey.following == place.id)
         }
+        list += Areas.all.map { Pin(id: "area-" + $0.id, name: $0.name, symbol: "", latitude: $0.label.latitude, longitude: $0.label.longitude, kind: .area(level: $0.level)) }
+        list += journey.foundAt.compactMap { id, spot in
+            guard spot.count == 2, let find = Finds.find(id), journey.photo(of: find) != nil else { return nil }
+            return Pin(id: "photo-" + id, name: find.name, symbol: id, latitude: spot[0], longitude: spot[1], kind: .photo)
+        }
+        return list
     }
 
-    private func select(_ id: String?) {
-        guard let id else { return }
-        defer { selection = nil }
+    private func pick(_ id: String) {
+        driver.follows = false
         if id.hasPrefix("area-"), let item = Areas.all.first(where: { "area-" + $0.id == id }) {
             withAnimation(.snappy) { card = nil }
-            fly(to: item.centre, distance: item.level == 0 ? 210_000 : 21_000, pitch: item.level == 0 ? 20 : 55)
+            driver.frame(item.shapes.flatMap { $0 })
+        } else if id.hasPrefix("photo-") {
+            photo = Finds.find(String(id.dropFirst(6)))
         } else if let place = Region.places.first(where: { $0.id == id }) {
-            withAnimation(.snappy) { card = place }
-            fly(to: place.coordinate, distance: place.category == .hill ? 4800 : (place.reach ?? 0) > 500 ? 5000 : 1800, pitch: place.category == .hill ? 72 : 62)
-            Task { await world.loadGallery(place) }
+            goTo(place)
         }
     }
 
-    private func fly(to coordinate: CLLocationCoordinate2D, distance: Double, pitch: Double, heading: Double = 0) {
-        let view = MapCamera(centerCoordinate: coordinate, distance: distance, heading: heading, pitch: pitch)
-        if reduceMotion { camera = .camera(view) } else { withAnimation(.easeInOut(duration: 1.8)) { camera = .camera(view) } }
+    private func goTo(_ place: Place) {
+        driver.follows = false
+        placed = true
+        let wasReal = real
+        withAnimation(.snappy) { card = place }
+        // Changing to the real ground stops any movement, so let that happen first
+        DispatchQueue.main.asyncAfter(deadline: .now() + (wasReal == (satellite || place.category == .hill) ? 0 : 0.45)) {
+        guard card?.id == place.id else { return }
+        if place.category == .hill { driver.fly(to: place.coordinate, distance: 6000, pitch: 68, seconds: 1.8) } else { driver.fly(to: place.coordinate, distance: min(height, (place.reach ?? 0) > 400 ? 9000 : 4200)) }
+        }
+        Task { await world.loadGallery(place) }
     }
 
-    /// Every place in the adventure, with some room round it
-    private static func all(of adventure: Adventure) -> MapCameraPosition {
-        let lats = adventure.places.map(\.latitude), lons = adventure.places.map(\.longitude)
-        guard adventure.id != "castles", let south = lats.min(), let north = lats.max(), let west = lons.min(), let east = lons.max() else { return .automatic }
-        return .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (south + north) / 2, longitude: (west + east) / 2),
-                                          span: MKCoordinateSpan(latitudeDelta: max(0.04, (north - south) * 1.35), longitudeDelta: max(0.08, (east - west) * 1.45))))
+    /// Leaving a mountain takes you back up to see where you are
+    private func close(_ place: Place) {
+        withAnimation(.snappy) { card = nil }
+        guard place.category == .hill, !satellite else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            guard card == nil else { return }
+            if let adventure { frame(adventure) } else { driver.fly(to: place.coordinate, distance: 50_000) }
+        }
     }
 
-    private func home() {
-        card = nil
-        fly(to: Self.opening.centerCoordinate, distance: Self.opening.distance, pitch: Self.opening.pitch)
+    // MARK: Where to look
+
+    private func arrive(at latest: CLLocation) {
+        if !placed {
+            placed = true
+            if let adventure { frame(adventure) } else { nearby() }
+        }
+        driver.follow(latest)
+    }
+
+    /// Close enough to see the ground round you, far enough to see the nearest few places
+    private func nearby() {
+        guard let here = location.location else {
+            driver.frame(Areas.scotland.flatMap { $0.shapes.flatMap { $0 } })
+            return
+        }
+        let far = Region.places.map { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) }.sorted()
+        let third = far.count > 2 ? far[2] : 3000
+        driver.fly(to: here.coordinate, distance: min(90_000, max(5000, third * 3.4)))
+    }
+
+    /// The day you picked. If you are near some of it, those come first.
+    private func frame(_ adventure: Adventure) {
+        var places = adventure.places
+        if let here = location.location {
+            func away(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.latitude, longitude: p.longitude)) }
+            let close = places.filter { away($0) < 60_000 }.sorted { away($0) < away($1) }.prefix(6)
+            if !close.isEmpty { driver.frame([here.coordinate] + close.map(\.coordinate)); return }
+            // None near enough for today, so show them from here rather than nothing
+            if adventure.id == "shore" { nearby(); return }
+        }
+        if places.isEmpty { places = Region.assynt }
+        driver.frame(places.map(\.coordinate))
+    }
+
+    private func moved(_ middle: CLLocationCoordinate2D, _ metres: Double, _ byFinger: Bool) {
+        if byFinger { driver.follows = false; placed = true }
+        centre = middle
+        height = metres
+        let found = (metres > 95_000 ? nil : Areas.assynt.first { $0.contains(middle) }) ?? Areas.scotland.first { $0.contains(middle) }
+        if found?.id != area?.id { withAnimation(.snappy) { area = found } }
+        if metres < 90_000, adventure == nil || adventure?.id == "shore" {
+            Task { await world.loadBeaches(near: middle, metres: metres * 0.5) }
+        }
     }
 
     // MARK: Around the map
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Button { home() } label: {
-                    Text(area?.name ?? (zoom == .country ? "Scotland" : "Assynt")).font(.system(size: 30, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .contentTransition(.opacity)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(height > 700_000 ? "Scotland" : area?.name ?? "Off the edge").font(.scaled(27, .bold)).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.opacity)
+                    Text(height > 700_000 || area == nil ? journey.cleared.count == 1 ? "1 patch clear" : "\(journey.cleared.count) patches clear" : journey.shareText(area?.id ?? "") ?? " ").font(.subheadline.weight(.medium)).foregroundStyle(Paper.quiet).monospacedDigit().contentTransition(.numericText())
                 }
-                .buttonStyle(.plain)
                 Spacer()
-                if let list = area?.places, !list.isEmpty {
-                    Text("\(list.filter { journey.visited[$0.id] != nil }.count) of \(list.count)").font(.headline).monospacedDigit().foregroundStyle(Paper.quiet)
-                }
+                Button { searching = true } label: { Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 46).background(Paper.mist, in: Circle()) }
+                    .buttonStyle(.plain).accessibilityLabel("Search and save places")
             }
             .padding(.horizontal, 18)
-            ScrollViewReader { reader in ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chip("Everything", on: journey.adventure == nil) { journey.adventure = nil }
-                    ForEach(Adventures.all) { item in
-                        chip(item.short, on: journey.adventure == item.id) { journey.adventure = journey.adventure == item.id ? nil : item.id }.id(item.id)
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chip("Everything", on: journey.adventure == nil) { journey.adventure = nil }
+                        ForEach(Adventures.all(for: journey.party)) { item in
+                            chip(item.short, on: journey.adventure == item.id) { journey.adventure = journey.adventure == item.id ? nil : item.id }.id(item.id)
+                        }
                     }
+                    .padding(.horizontal, 18)
                 }
-                .padding(.horizontal, 18)
-            }
-            .onChange(of: journey.adventure, initial: true) { _, id in if let id { withAnimation { reader.scrollTo(id, anchor: .center) } } }
+                .onChange(of: journey.adventure, initial: true) { _, id in if let id { withAnimation { reader.scrollTo(id, anchor: .center) } } }
             }
         }
-        .padding(.top, 6).padding(.bottom, 12)
+        .padding(.top, 4).padding(.bottom, 10)
         .background(.white)
         .overlay(alignment: .bottom) { Rectangle().fill(Paper.line).frame(height: 1) }
     }
 
     private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { action() } } label: {
-            Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 16).frame(minHeight: 38)
+            Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 36)
                 .foregroundStyle(on ? .white : .black)
                 .background(on ? .black : Paper.mist, in: Capsule())
         }
@@ -199,72 +212,92 @@ struct MapScreen: View {
 
     private var tools: some View {
         VStack(spacing: 12) {
-            RoundButton(symbol: "viewfinder", label: "Look around with the camera") { showHorizon = true }
-            RoundButton(symbol: "globe.europe.africa", label: "Satellite", on: satellite) { satellite.toggle() }
-            RoundButton(symbol: "location", label: "Where I am") { withAnimation { camera = .userLocation(fallback: .camera(Self.opening)) } }
+            RoundButton(symbol: "camera", label: "I found something") { spotting = true }
+            RoundButton(symbol: driver.follows ? "location.fill" : "location", label: "Where I am", on: driver.follows) {
+                card = nil
+                if driver.follows { driver.follows = false; nearby() } else if let here = location.location { driver.follows = true; driver.fly(to: here.coordinate, distance: 2600) } else { location.start(); nearby() }
+            }
+            Menu {
+                Button { showHorizon = true } label: { Label("Name the hills with the camera", systemImage: "viewfinder") }
+                Toggle(isOn: $satellite) { Label("Satellite", systemImage: "globe.europe.africa") }
+                Toggle(isOn: $journey.misty) { Label("Mist", systemImage: "cloud.fog") }
+                Toggle(isOn: $location.pocket) { Label("Keep clearing in my pocket", systemImage: "iphone") }
+                Button { card = nil; driver.follows = false; driver.frame(Areas.scotland.flatMap { $0.shapes.flatMap { $0 } }) } label: { Label("See all of Scotland", systemImage: "map") }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(.black).frame(width: 48, height: 48)
+                    .background(.white, in: Circle()).shadow(color: .black.opacity(0.14), radius: 8, y: 2)
+            }
+            .accessibilityLabel("More")
         }
         .padding(.trailing, 14)
     }
 
-    /// What you are doing today, and the nearest one still to do
-    private func questBar(_ adventure: Adventure) -> some View {
-        let left = adventure.places.filter { journey.visited[$0.id] == nil }
-        let next = location.location.flatMap { here in
-            left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) }
-        } ?? (adventure.id == "mountains" ? left.last : left.first)
-        return Button { if let next { select(next.id) } } label: {
-            HStack(spacing: 14) {
-                Image(systemName: adventure.symbol).font(.headline).foregroundStyle(.black).frame(width: 44, height: 44).background(.white, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(next?.name ?? "You've done them all").font(.headline).lineLimit(1)
-                    Text([next.flatMap { location.distanceText(to: $0.coordinate) } ?? (next == nil ? nil : "Try this one next"), "\(adventure.places.count - left.count) of \(adventure.places.count)"].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).opacity(0.8)
+    /// The nearest one still to do, and what it clears
+    @ViewBuilder private var nextBar: some View {
+        let left = (adventure?.places ?? Region.places).filter { journey.visited[$0.id] == nil }
+        let from = location.location ?? centre.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+        let next = from.flatMap { here in left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) } } ?? left.first
+        if let next {
+            Button { goTo(next) } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: next.symbol).font(.headline).foregroundStyle(.black).frame(width: 44, height: 44).background(.white, in: Circle())
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(next.name).font(.headline).lineLimit(1)
+                        Text([location.distanceText(to: next.coordinate), "Clears \(Int(next.sight / 1000)) km"].compactMap { $0 }.joined(separator: "  ")).font(.subheadline).opacity(0.8)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.headline).padding(.trailing, 8)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.headline).padding(.trailing, 8)
+                .foregroundStyle(.white).padding(9)
+                .background(.black, in: Capsule())
             }
-            .foregroundStyle(.white).padding(9)
-            .background(.black, in: Capsule())
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
-    }
-
-    private var flightButton: some View {
-        Button { flying = true } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "play.fill").font(.headline).foregroundStyle(.black).frame(width: 40, height: 40).background(.white, in: Circle())
-                Text("Fly through three billion years").font(.headline)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.white).padding(10)
-            .background(.black, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 
     private func placeCard(_ place: Place) -> some View {
-        Button { open = place } label: {
-            HStack(spacing: 14) {
-                PlacePhoto(url: world.photos(for: place).first?.url).frame(width: 96, height: 96).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(place.name).font(.title3.weight(.bold)).multilineTextAlignment(.leading)
-                    Text([place.kind, location.distanceText(to: place.coordinate)].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Paper.quiet).multilineTextAlignment(.leading)
-                    if journey.visited[place.id] != nil { Label("You've been here", systemImage: "checkmark").font(.subheadline.weight(.semibold)) }
+        let been = journey.visited[place.id] != nil
+        return VStack(spacing: 12) {
+            Button { open = place } label: {
+                HStack(spacing: 14) {
+                    PlacePhoto(url: world.photos(for: place).first?.url).frame(width: 88, height: 88)
+                        .overlay { if world.photos(for: place).isEmpty { Image(systemName: place.symbol).font(.title2).foregroundStyle(Paper.quiet) } }
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(place.name).font(.title3.weight(.bold)).multilineTextAlignment(.leading)
+                        Text([place.kind, location.distanceText(to: place.coordinate)].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Paper.quiet).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Text(been ? "You've been here" : "Clears \(Int(place.sight / 1000)) km of map").font(.subheadline.weight(.semibold))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.headline)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.headline)
+                .contentShape(Rectangle())
             }
-            .padding(12).padding(.trailing, 8)
-            .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .shadow(color: .black.opacity(0.16), radius: 16, y: 6)
+            HStack(spacing: 10) {
+                let saved = journey.isSaved(place)
+                action(saved ? "Saved" : "Save for later", saved ? "bookmark.fill" : "bookmark", on: saved) { withAnimation(.snappy) { journey.toggleSaved(place) } }
+                action("Lead me there", "location.north", on: false) { withAnimation(.snappy) { journey.following = place.id; card = nil } }
+            }
         }
         .buttonStyle(.plain)
+        .padding(12)
+        .background(.white, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: .black.opacity(0.16), radius: 16, y: 6)
         .overlay(alignment: .topTrailing) {
-            Button { withAnimation(.snappy) { card = nil } } label: {
+            Button { close(place) } label: {
                 Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.white).frame(width: 26, height: 26).background(.black, in: Circle()).frame(width: 44, height: 44)
             }
             .offset(x: 12, y: -14).accessibilityLabel("Close")
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func action(_ title: String, _ symbol: String, on: Bool, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(on ? .white : .black).background(on ? .black : Paper.mist, in: Capsule())
+        }
     }
 
     private func followBar(_ place: Place) -> some View {
@@ -282,44 +315,33 @@ struct MapScreen: View {
     }
 }
 
-struct AreaLabel: View {
-    let area: Area
-    let here: Bool
-    let light: Bool
+struct ArrivedScreen: View {
+    let place: Place
+    @State private var telling = false
+    @EnvironmentObject private var world: World
+    @EnvironmentObject private var journey: Journey
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Text(area.name).font(.system(size: here ? 15 : 13, weight: .bold)).multilineTextAlignment(.center)
-            .foregroundStyle(light ? .white : .black)
-            .shadow(color: light ? .black : .white, radius: 2).shadow(color: light ? .black : .white, radius: 2)
-            .frame(width: 120).fixedSize(horizontal: false, vertical: true)
-            .padding(8).contentShape(Rectangle())
-    }
-}
-
-/// The mountain's own outline, standing on the map.
-struct HillMark: View {
-    let hill: Hill
-    let climbed: Bool
-    let light: Bool
-    let large: Bool
-
-    var body: some View {
-        VStack(spacing: 1) {
-            Outline(hill: hill, fills: true)
-                .fill(light ? .white : .black)
-                .frame(width: large ? 118 : 74, height: large ? 40 : 25, alignment: .bottom)
-                .overlay(alignment: .topTrailing) {
-                    if climbed { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(light ? .black : .white, light ? .white : .black).offset(x: 6, y: -6) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                PlacePhoto(url: world.photos(for: place).first?.url).frame(height: 230)
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("You're here").font(.headline).foregroundStyle(Paper.quiet)
+                        Text(place.name).font(.scaled(36, .bold))
+                        Text("The mist has gone for \(Int(place.sight / 1000)) km around.").font(.title3)
+                    }
+                    FindsRow(finds: Finds.at(place.id), title: journey.party == .kids ? "Who finds one first?" : "Look for these")
+                    if !place.story.isEmpty { Button { telling = true } label: { Label("Start the story", systemImage: "play.fill") }.buttonStyle(SolidButton()) }
+                    Button("Go and look") { dismiss() }.buttonStyle(QuietButton())
                 }
-            Text(hill.id).font(large ? .subheadline.weight(.bold) : .caption2.weight(.bold))
-            if large {
-                Text("\(hill.height) m").font(.caption2.weight(.semibold)).opacity(0.7)
+                .padding(.horizontal, 20)
             }
         }
-        .foregroundStyle(light ? .white : .black)
-        .shadow(color: light ? .black.opacity(0.7) : .white, radius: 2)
-        .padding(6).contentShape(Rectangle())
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(hill.id), \(hill.height) metres")
+        .fullScreenCover(isPresented: $telling) { TellScreen(place: place, pages: place.story) { _ in } }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }
 
@@ -328,50 +350,13 @@ struct PlacePin: View {
     let place: Place
     let visited: Bool
     let selected: Bool
-    var small = false
 
     var body: some View {
-        Group {
-            if small && !selected {
-                Circle().fill(visited ? .black : .white).overlay(Circle().stroke(visited ? .white : .black, lineWidth: 2.5)).frame(width: 13, height: 13).padding(9)
-            } else {
-                Image(systemName: place.symbol).font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(visited != selected ? .white : .black)
-                    .frame(width: 40, height: 40)
-                    .background(visited != selected ? .black : .white, in: Circle())
-                    .overlay(Circle().stroke(visited != selected ? .white : .black, lineWidth: 2))
-                    .shadow(color: .black.opacity(0.25), radius: 5, y: 2)
-                    .scaleEffect(selected ? 1.15 : 1)
-            }
-        }
-        .contentShape(Rectangle())
-        .accessibilityLabel(visited ? "\(place.name), visited" : place.name)
-    }
-}
-
-struct ArrivedScreen: View {
-    let place: Place
-    @State private var telling = false
-    @EnvironmentObject private var world: World
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            PlacePhoto(url: world.photos(for: place).first?.url).frame(height: 230)
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("You're here").font(.headline).foregroundStyle(Paper.quiet)
-                    Text(place.name).font(.system(size: 36, weight: .bold))
-                }
-                FindsRow(finds: Finds.at(place.id), title: "Can you find these?")
-                if !place.story.isEmpty { Button { telling = true } label: { Label("Start the story", systemImage: "play.fill") }.buttonStyle(SolidButton()) }
-                Button("Go and look") { dismiss() }.buttonStyle(QuietButton())
-            }
-            .padding(.horizontal, 20)
-            Spacer(minLength: 0)
-        }
-        .fullScreenCover(isPresented: $telling) { TellScreen(place: place, pages: place.story) { _ in } }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        Image(systemName: place.symbol).font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(visited != selected ? .white : .black)
+            .frame(width: 36, height: 36)
+            .background(visited != selected ? .black : .white, in: Circle())
+            .overlay(Circle().stroke(visited != selected ? .white : .black, lineWidth: 1.5))
+            .accessibilityLabel(place.name)
     }
 }

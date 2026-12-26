@@ -1,4 +1,5 @@
 import CoreLocation
+import MapKit
 import SwiftUI
 
 struct Photo: Codable, Hashable, Identifiable {
@@ -34,7 +35,7 @@ final class World: ObservableObject {
         guard !loading else { return }
         loading = true
         defer { loading = false }
-        let missing = (Region.assynt.compactMap(\.wiki).filter { $0 != "Ardvreck Castle" } + Finds.all.filter { $0.set != .rock }.map(\.look) + Castles.all.map(\.wiki)).filter { entries[$0] == nil }
+        let missing = (Region.assynt.compactMap(\.wiki).filter { $0 != "Ardvreck Castle" } + Finds.all.filter { !$0.searched }.map(\.look) + Castles.all.map(\.wiki) + Wider.all.map(\.wiki)).filter { entries[$0] == nil }
         for start in stride(from: 0, to: missing.count, by: 20) {
             let batch = Array(missing[start..<min(start + 20, missing.count)])
             if let found = try? await Wiki.entries(for: batch) {
@@ -47,12 +48,26 @@ final class World: ObservableObject {
         let rough = entries.filter { (($0.value.latitude * 1000).rounded() / 1000 == $0.value.latitude) && (($0.value.longitude * 1000).rounded() / 1000 == $0.value.longitude) }
         print("ROUGH", rough.map { "\($0.key) \($0.value.latitude),\($0.value.longitude)" }.sorted().joined(separator: "; "))
         #endif
-        for find in Finds.all where find.set == .rock { await loadFind(find) }
+        for find in Finds.all where find.searched { await loadFind(find) }
         // Keep the first region ready for no signal
         for place in Region.assynt {
             await loadGallery(place)
             for photo in photos(for: place).prefix(3) { _ = await PhotoStore.data(for: photo.url) }
         }
+    }
+
+    private let finder = BeachFinder()
+    @Published private(set) var beaches = 0
+
+    /// Beaches for the part of the map on screen
+    @MainActor func loadBeaches(near centre: CLLocationCoordinate2D, metres: Double) async {
+        for beach in await finder.near(centre, metres: metres) {
+            let here = MKMapPoint(beach.coordinate)
+            // Apple can list one beach twice, or one that already has a page
+            if Region.places.contains(where: { [.beach, .rock, .wild].contains($0.category) && MKMapPoint($0.coordinate).distance(to: here) < 350 }) { continue }
+            Region.beaches.append(beach)
+        }
+        beaches = Region.beaches.count
     }
 
     @MainActor func loadGallery(_ place: Place) async {
@@ -69,14 +84,14 @@ final class World: ObservableObject {
     }
 
     @MainActor func loadFind(_ find: Find) async {
-        guard find.set == .rock, galleries["find-" + find.id]?.isEmpty ?? true else { return }
+        guard find.searched, galleries["find-" + find.id]?.isEmpty ?? true else { return }
         for words in find.look.components(separatedBy: " | ") + [find.name] {
             if let found = try? await Wiki.photos(searching: words), !found.isEmpty { galleries["find-" + find.id] = found; save(); return }
         }
     }
 
     func photo(of find: Find) -> Photo? {
-        find.set == .rock ? galleries["find-" + find.id]?.first : entries[find.look]?.photo
+        find.searched ? galleries["find-" + find.id]?.first : entries[find.look]?.photo
     }
 
     func photos(for place: Place) -> [Photo] {
@@ -87,6 +102,7 @@ final class World: ObservableObject {
     }
 
     private func publishCastles() {
+        Region.wider = Wider.all.compactMap { item in entries[item.wiki].flatMap { Place(listed: item, entry: $0) } }
         Region.castles = Castles.all.compactMap { castle in
             guard let entry = entries[castle.wiki] else { return nil }
             return Place(castle: castle, entry: entry)
@@ -130,7 +146,7 @@ enum Wiki {
         parts.queryItems = (["action": "query", "format": "json", "formatversion": "2"].merging(items) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.4 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.5 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await URLSession.shared.data(for: request)
         return try JSONDecoder().decode(Reply.self, from: data)
     }
@@ -155,7 +171,7 @@ enum Wiki {
             #endif
             let point = page.coordinates?.first(where: { $0.primary == true }) ?? page.coordinates?.first
             // Castles need a position. Assynt places already have one, and only borrow the photo.
-            if point == nil, Castles.all.contains(where: { $0.wiki == title }) { continue }
+            if point == nil, Castles.all.contains(where: { $0.wiki == title }) || Wider.all.contains(where: { $0.wiki == title }) { continue }
             let photo = page.pageimage.flatMap { credits[$0.replacingOccurrences(of: "_", with: " ")] }
             result[title] = World.Entry(latitude: point?.lat ?? 0, longitude: point?.lon ?? 0, intro: tidy(page.extract ?? ""), page: page.fullurl, photo: photo)
         }
@@ -239,7 +255,7 @@ enum PhotoStore {
         let file = folder.appending(path: name)
         if let data = try? Data(contentsOf: file) { return data }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.4 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.5 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         guard let (data, reply) = try? await URLSession.shared.data(for: request), (reply as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         try? data.write(to: file)
         return data

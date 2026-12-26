@@ -50,7 +50,7 @@ A={'stoer':('Stoer',[(-5.45,58.30),(-5.13,58.30),(-5.17,58.235),(-5.235,58.205),
 K=math.cos(math.radians(58.15)); subs={}
 for id,(n,pl) in A.items():
     g=Polygon(pl).intersection(hl); g=max(parts(g),key=lambda p:p.area) if id!='x' else g
-    g=affinity.scale(g,K,1,origin=(0,0)).buffer(-0.0055,join_style=1).buffer(0.0038,join_style=1)
+    g=affinity.scale(g,K,1,origin=(0,0)).buffer(-0.0035,join_style=1).buffer(0.0035,join_style=1)
     g=max(parts(g),key=lambda p:p.area).simplify(0.0004); g=affinity.scale(g,1/K,1,origin=(0,0)); subs[id]=g; emit(id,n,1,g,0)
 json.dump(out,open('areas.json','w'),ensure_ascii=False,separators=(',',':'))
 print([(a['name'],len(a['rings']),sum(map(len,a['rings'])),a['lat'],a['lon']) for a in out])

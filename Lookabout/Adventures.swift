@@ -17,40 +17,54 @@ struct Adventure: Identifiable, Hashable {
         switch id {
         case "castles": Region.places.filter { $0.category == .castle }
         case "mountains": Region.assynt.filter { $0.category == .hill }.sorted { (Hills.find($0.id)?.height ?? 0) > (Hills.find($1.id)?.height ?? 0) }
-        default: (Adventures.stops[id] ?? []).compactMap { stop in Region.assynt.first { $0.id == stop } }
+        case "shore": stops + Region.places.filter { $0.category == .beach }
+        case "birds": stops + Region.places.filter { $0.category == .bird }
+        case "flowers": stops + Region.places.filter { $0.category == .flower }
+        default: stops
         }
     }
+    private var stops: [Place] { (Adventures.stops[id] ?? []).compactMap { stop in Region.assynt.first { $0.id == stop } } }
     var finds: [Find] { sets.flatMap(\.finds) }
 }
 
 enum Adventures {
     static func find(_ id: String?) -> Adventure? { all.first { $0.id == id } }
 
+    static func all(for party: Party) -> [Adventure] { party.order.compactMap(find) }
+
     static let all: [Adventure] = [
         Adventure(id: "castles", title: "Castles with the family", short: "Castles", line: "Towers, sieges and room to run about.",
-                  intro: "Sixty-four castles, all over Scotland. Start with the nearest. Stand beside it and it joins your collection.",
-                  symbol: "crown", cover: "castle-Eilean Donan", sets: []),
+                  intro: "Sixty-four castles, all over Scotland. Each one lights up five kilometres of your map. Look for the toilet.",
+                  symbol: "crown", cover: "castle-Eilean Donan", sets: [.castle]),
         Adventure(id: "mountains", title: "Munros and mountains", short: "Mountains", line: "A long walk up, and the whole world at the top.",
-                  intro: "Seven mountains around Assynt. Two are Munros. Turn each one in your hands before you climb it.",
+                  intro: "Seven mountains around Assynt. Two are Munros. Stand on top and ten kilometres of map clears at once.",
                   symbol: "mountain.2", cover: "Suilven", sets: []),
-        Adventure(id: "shore", title: "A day by the sea", short: "The sea", line: "Rock towers, a tiny castle and very old pebbles.",
-                  intro: "Beaches and cliffs along one coast. Easy to do two or three in a day, with a picnic in the middle.",
-                  symbol: "water.waves", cover: "oldman", sets: []),
+        Adventure(id: "shore", title: "Beaches and rock pools", short: "Beaches", line: "Low tide, a bucket and nothing else to do.",
+                  intro: "Move the map along any coast and its beaches appear. Nine small things to find on the sand.",
+                  symbol: "beach.umbrella", cover: "hermit", sets: [.shore]),
+        Adventure(id: "birds", title: "Birds", short: "Birds", line: "Sit still and let them come to you.",
+                  intro: "Cliffs, islands and marshes where there is nearly always something to see. The photos stay black and white until you get your own.",
+                  symbol: "bird", cover: "find-puffin", sets: [.bird]),
+        Adventure(id: "flowers", title: "Flowers and gardens", short: "Flowers", line: "There is something out in every month.",
+                  intro: "Gardens, gorges and hillsides. Each flower tells you when to look.",
+                  symbol: "camera.macro", cover: "find-bluebell", sets: [.plant]),
+        Adventure(id: "wild", title: "Wild animals", short: "Animals", line: "Otters, deer and a cow with a fringe.",
+                  intro: "They will probably see you first. Early and late are best.",
+                  symbol: "pawprint", cover: "find-otter", sets: [.animal]),
         Adventure(id: "past", title: "People who were here", short: "People", line: "A siege, a secret and a house that burned.",
                   intro: "Eight places where something happened. Each one has a story to hear while you stand in it.",
                   symbol: "figure.walk", cover: "calda", sets: []),
-        Adventure(id: "wild", title: "Wild things", short: "Wildlife", line: "Go quietly. Eagles, otters and flowers.",
-                  intro: "Twenty-seven birds, animals and plants to find. They are in black and white until you do.",
-                  symbol: "pawprint", cover: "find-seaeagle", sets: [.bird, .animal, .plant]),
         Adventure(id: "rocks", title: "Three billion years", short: "Rocks", line: "Nine rocks, and the arguments about them.",
                   intro: "The oldest rock in Britain is here, and you can put your hand on it. Collect all nine.",
                   symbol: "square.3.layers.3d", cover: "split", sets: [.rock])
     ]
 
     static let stops: [String: [String]] = [
-        "shore": ["hermit", "split", "bothy", "broch", "stoer", "oldman", "whiteshore"],
+        "shore": ["hermit", "split", "broch", "whiteshore"],
+        "birds": ["stoer", "oldman"],
+        "flowers": ["bonecaves", "Quinag"],
         "past": ["ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver"],
-        "wild": ["whiteshore", "bonecaves", "oldman", "stoer", "Quinag", "lochinver", "crofters", "kylesku"],
+        "wild": ["whiteshore", "bonecaves", "stoer", "Quinag", "lochinver", "crofters", "kylesku"],
         "rocks": ["split", "knockan", "bonecaves", "ardvreck", "hermit", "oldman", "whiteshore"]
     ]
 }
@@ -71,9 +85,24 @@ struct AdventuresScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("What kind of day is it?").font(.system(size: 40, weight: .bold)).padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 8)
-                ForEach(Adventures.all) { item in
-                    Button { open = item } label: { card(item) }.buttonStyle(.plain)
+                Text("What kind of day is it?").font(.scaled(40, .bold)).padding(.horizontal, 4).padding(.top, 16)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Party.allCases) { party in
+                            let on = journey.party == party
+                            Button { withAnimation(.snappy) { journey.party = party } } label: {
+                                Label(party.title, systemImage: party.symbol).font(.subheadline.weight(.semibold)).padding(.horizontal, 16).frame(minHeight: 44)
+                                    .foregroundStyle(on ? .white : .black).background(on ? .black : Paper.mist, in: Capsule())
+                            }
+                            .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                }
+                .scrollClipDisabled()
+                TodayRow().padding(.horizontal, 4).padding(.vertical, 14)
+                ForEach(Array(Adventures.all(for: journey.party).enumerated()), id: \.element.id) { index, item in
+                    Button { open = item } label: { card(item, big: index == 0) }.buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
@@ -82,19 +111,20 @@ struct AdventuresScreen: View {
         .fullScreenCover(item: $open) { AdventurePage(adventure: $0) }
     }
 
-    private func card(_ item: Adventure) -> some View {
+    private func card(_ item: Adventure, big: Bool) -> some View {
         let places = item.places
-        let total = item.sets.isEmpty ? places.count : item.finds.count
-        let done = item.sets.isEmpty ? places.filter { journey.visited[$0.id] != nil }.count : item.finds.filter { journey.found[$0.id] != nil }.count
-        return PlacePhoto(url: world.cover(item)).frame(height: 300)
+        let byPlace = item.sets.isEmpty || item.id == "castles"
+        let total = byPlace ? places.count : item.finds.count
+        let done = byPlace ? places.filter { journey.visited[$0.id] != nil }.count : item.finds.filter { journey.found[$0.id] != nil }.count
+        return PlacePhoto(url: world.cover(item)).frame(height: big ? 300 : 210)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.25), endPoint: .bottom) }
             .overlay(alignment: .topLeading) {
                 if journey.adventure == item.id { Text("On your map").font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 14).padding(.vertical, 8).background(.white, in: Capsule()).padding(16) }
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(item.title).font(.system(size: 32, weight: .bold))
-                    Text(item.line).font(.system(size: 18)).opacity(0.9)
+                    Text(item.title).font(.scaled(big ? 32 : 26, .bold))
+                    Text(item.line).font(.scaled(18)).opacity(0.9)
                     HStack(spacing: 12) {
                         GeometryReader { box in
                             ZStack(alignment: .leading) {
@@ -135,7 +165,7 @@ struct AdventurePage: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 cover
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(adventure.intro).font(.system(size: 23, weight: .medium)).lineSpacing(5)
+                    Text(adventure.intro).font(.scaled(23, .medium)).lineSpacing(5)
                     if adventure.id == "rocks" {
                         Button { flying = true } label: { Label("Fly through it", systemImage: "play.fill") }.buttonStyle(QuietButton())
                     }
@@ -173,7 +203,7 @@ struct AdventurePage: View {
             .overlay { LinearGradient(colors: [.black.opacity(0.2), .clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(adventure.title).font(.system(size: 46, weight: .bold)).minimumScaleFactor(0.7)
+                    Text(adventure.title).font(.scaled(46, .bold)).minimumScaleFactor(0.7)
                     Text(adventure.line).font(.title3)
                 }
                 .foregroundStyle(.white).padding(20)
@@ -202,7 +232,7 @@ struct AdventurePage: View {
         VStack(alignment: .leading, spacing: 12) {
             Heading("What's a Munro?")
             Text("A Scottish mountain over 3,000 feet, or 914 metres. Assynt has two. Corbetts come next, from 762 metres, then Grahams, from 610. Suilven is only a Graham. Nobody who has seen it thinks that matters.")
-                .font(.system(size: 19)).lineSpacing(6)
+                .font(.scaled(19)).lineSpacing(6)
         }
         .padding(20).padding(.vertical, 24)
     }
@@ -217,7 +247,7 @@ struct HillRow: View {
         let climbed = journey.visited[hill.id] != nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(hill.id).font(.system(size: 32, weight: .bold))
+                Text(hill.id).font(.scaled(32, .bold))
                 Spacer()
                 Text("\(hill.height) m").font(.title2.weight(.semibold)).monospacedDigit()
             }

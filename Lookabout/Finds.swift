@@ -10,18 +10,48 @@ struct Find: Identifiable, Hashable {
     /// Wikipedia article, or for rocks, what to search Wikimedia Commons for
     let look: String
     let places: [String]
+    /// Rocks and castle parts have no one article with a good picture, so those photos are searched for
+    var searched: Bool { self.set == .rock || look.contains(" | ") }
+    /// The months it is about. Empty means all year.
+    var months: ClosedRange<Int>? { Finds.months[id] }
+    var isAbout: Bool {
+        guard let months else { return true }
+        let now = Calendar.current.component(.month, from: Date())
+        return months.contains(now) || months.contains(now + 12)
+    }
 }
 
 enum FindSet: String, CaseIterable, Identifiable {
-    case rock = "Rocks", bird = "Birds", animal = "Animals", plant = "Plants"
+    case rock = "Rocks", bird = "Birds", animal = "Animals", plant = "Plants", castle = "Castle parts", shore = "Beach finds"
     var id: String { rawValue }
     var finds: [Find] { Finds.all.filter { $0.set == self } }
 }
 
 enum Finds {
-    static func at(_ place: String) -> [Find] { all.filter { $0.places.contains(place) } }
+    /// What to look for in one place. Anywhere of the same sort shares a set.
+    static func at(_ place: String) -> [Find] {
+        let own = all.filter { $0.places.contains(place) }
+        let shared: [Find] = switch Region.places.first(where: { $0.id == place })?.category {
+        case .castle: castleParts
+        case .beach: shore + [find("oystercatcher"), find("seal")].compactMap { $0 }
+        case .bird: birds.filter(\.isAbout)
+        case .flower: plants.filter(\.isAbout)
+        case .rock where ["split"].contains(place), .built where ["hermit", "bothy", "broch"].contains(place), .wild: Array(shore.prefix(5))
+        default: []
+        }
+        return own + shared.filter { !own.contains($0) }
+    }
 
-    static let all: [Find] = rocks + birds + animals + plants
+    static func find(_ id: String) -> Find? { all.first { $0.id == id } }
+
+    /// First month to last. Past twelve runs into the next year.
+    static let months: [String: ClosedRange<Int>] = [
+        "skua": 4...8, "diver": 4...8, "lapwing": 3...6, "dolphin": 5...9, "salmon": 6...11, "blue": 6...8,
+        "avens": 5...6, "purplesax": 3...4, "yellowsax": 6...8, "globeflower": 6...7, "burnet": 6...7, "heather": 8...9, "rowan": 8...10, "aspen": 9...11,
+        "puffin": 4...7, "gannet": 3...10, "osprey": 4...8, "barnacle": 10...16, "snowdrop": 1...3, "primrose": 3...5, "bluebell": 4...6, "thrift": 4...7, "harebell": 7...9
+    ]
+
+    static let all: [Find] = rocks + birds + animals + plants + castleParts + shore
 
     private static let rocks: [Find] = [
         Find(id: "gneiss", set: .rock, name: "Lewisian gneiss", note: "Three billion years old",
@@ -83,7 +113,28 @@ enum Finds {
              look: "White-throated dipper", places: ["bonecaves", "lochinver"]),
         Find(id: "oystercatcher", set: .bird, name: "Oystercatcher", note: "All year",
              text: "Black and white, with a long orange beak and a very loud voice.",
-             look: "Eurasian oystercatcher", places: ["hermit", "broch"])
+             look: "Eurasian oystercatcher", places: ["hermit", "broch"]),
+        Find(id: "puffin", set: .bird, name: "Puffin", note: "April to July",
+             text: "A bright, striped beak in summer. It nests in burrows on grassy cliffs near the sea.",
+             look: "Atlantic puffin", places: []),
+        Find(id: "gannet", set: .bird, name: "Gannet", note: "March to October",
+             text: "Big and white, with black wing tips. It folds its wings back and dives head first into the sea.",
+             look: "Northern gannet", places: []),
+        Find(id: "osprey", set: .bird, name: "Osprey", note: "April to August",
+             text: "It hovers over a loch, then drops feet first and comes up with a fish.",
+             look: "Osprey", places: []),
+        Find(id: "robin", set: .bird, name: "Robin", note: "All year",
+             text: "An orange-red front, and not shy. It sings right through the winter.",
+             look: "European robin", places: []),
+        Find(id: "curlew", set: .bird, name: "Curlew", note: "All year",
+             text: "A long beak that curves down. Its call bubbles and rises.",
+             look: "Eurasian curlew", places: []),
+        Find(id: "eider", set: .bird, name: "Eider", note: "All year",
+             text: "A big sea duck. Its soft feathers were once used to fill quilts, which is where the word eiderdown comes from.",
+             look: "Common eider", places: []),
+        Find(id: "barnacle", set: .bird, name: "Barnacle goose", note: "October to April",
+             text: "Black, white and grey, and never alone. It comes down from the Arctic for the winter.",
+             look: "Barnacle goose", places: [])
     ]
 
     private static let animals: [Find] = [
@@ -110,7 +161,16 @@ enum Finds {
              look: "Stoat", places: ["crofters"]),
         Find(id: "blue", set: .animal, name: "Common blue butterfly", note: "Summer",
              text: "A bright scrap of blue near the ground, in grass with flowers in it.",
-             look: "Common blue", places: ["broch", "crofters"])
+             look: "Common blue", places: ["broch", "crofters"]),
+        Find(id: "squirrel", set: .animal, name: "Red squirrel", note: "All year",
+             text: "Smaller than a grey squirrel, with tufts on its ears in winter. Look for chewed pine cones on the ground.",
+             look: "Red squirrel", places: []),
+        Find(id: "cow", set: .animal, name: "Highland cow", note: "All year",
+             text: "Long horns and a fringe over its eyes. The long coat keeps out wind and rain.",
+             look: "Highland cattle", places: []),
+        Find(id: "hare", set: .animal, name: "Mountain hare", note: "All year",
+             text: "Brown in summer. In winter its coat turns white, or partly white.",
+             look: "Mountain hare", places: [])
     ]
 
     private static let plants: [Find] = [
@@ -140,6 +200,87 @@ enum Finds {
              look: "Populus tremula", places: ["Quinag"]),
         Find(id: "lungwort", set: .plant, name: "Tree lungwort", note: "All year",
              text: "It looks like a green lettuce growing on a tree. It is a lichen, and it only grows where the air is clean.",
-             look: "Lobaria pulmonaria", places: ["whiteshore"])
+             look: "Lobaria pulmonaria", places: ["whiteshore"]),
+        Find(id: "snowdrop", set: .plant, name: "Snowdrop", note: "January to March",
+             text: "A small white flower that hangs its head. One of the first signs that winter is ending.",
+             look: "Galanthus nivalis", places: []),
+        Find(id: "primrose", set: .plant, name: "Primrose", note: "March to May",
+             text: "Pale yellow, low to the ground, on banks and in open woods.",
+             look: "Primula vulgaris", places: []),
+        Find(id: "bluebell", set: .plant, name: "Bluebell", note: "April to June",
+             text: "Whole woods turn blue for a few weeks. The stems bend over at the top.",
+             look: "Hyacinthoides non-scripta", places: []),
+        Find(id: "thrift", set: .plant, name: "Thrift", note: "April to July",
+             text: "Round pink heads on short stems, right at the edge of the sea.",
+             look: "Armeria maritima", places: []),
+        Find(id: "gorse", set: .plant, name: "Gorse", note: "Some all year",
+             text: "Bright yellow and very prickly. On a warm day it smells of coconut.",
+             look: "Ulex europaeus", places: []),
+        Find(id: "harebell", set: .plant, name: "Harebell", note: "July to September",
+             text: "A thin blue bell on a stem like a thread. In Scotland it is often called a bluebell too.",
+             look: "Campanula rotundifolia", places: []),
+        Find(id: "pine", set: .plant, name: "Scots pine", note: "All year",
+             text: "The bark near the top is orange. The needles grow in pairs.",
+             look: "Scots pine", places: [])
+    ]
+
+    private static let castleParts: [Find] = [
+        Find(id: "arrowslit", set: .castle, name: "Arrow slit", note: "In thick walls",
+             text: "A tall, narrow gap in the wall. An archer could shoot out, and it was very hard to shoot back in.",
+             look: "Arrowslit", places: []),
+        Find(id: "portcullis", set: .castle, name: "Portcullis", note: "At the way in",
+             text: "A heavy gate that dropped from above. It has often gone, but look for the grooves in the stone where it slid.",
+             look: "Portcullis", places: []),
+        Find(id: "murder", set: .castle, name: "Murder hole", note: "Above the gate",
+             text: "A hole in the ceiling of the way in. People above could drop things on anyone who got that far. Look up.",
+             look: "Murder hole", places: []),
+        Find(id: "machicolation", set: .castle, name: "Machicolation", note: "High on the outside",
+             text: "A stone ledge that sticks out near the top, with gaps in its floor. Defenders dropped things through them.",
+             look: "Machicolation", places: []),
+        Find(id: "garderobe", set: .castle, name: "Garderobe", note: "Upstairs, in the outer wall",
+             text: "The toilet. Usually a stone seat with a hole, and a long drop to the ground outside.",
+             look: "Garderobe", places: []),
+        Find(id: "stair", set: .castle, name: "Spiral stair", note: "In a tower",
+             text: "Count the steps. Look how the middle of each one is worn down by feet.",
+             look: "Castle spiral staircase stone | Spiral staircase castle", places: []),
+        Find(id: "hearth", set: .castle, name: "Fireplace in mid-air", note: "Halfway up a wall",
+             text: "A fireplace with no floor in front of it. The floors were made of wood, and they have gone.",
+             look: "Castle ruin fireplace Scotland | Ruined castle fireplace", places: []),
+        Find(id: "well", set: .castle, name: "Castle well", note: "In or near the courtyard",
+             text: "No water, no castle. A good well meant people inside could hold out for longer.",
+             look: "Castle well Scotland | Castle well courtyard", places: []),
+        Find(id: "arms", set: .castle, name: "Carved arms", note: "Over a door or fireplace",
+             text: "A stone shield that told visitors whose house this was. Can you make out an animal?",
+             look: "Armorial panel castle Scotland | Coat of arms carved stone castle", places: [])
+    ]
+
+    private static let shore: [Find] = [
+        Find(id: "limpet", set: .shore, name: "Limpet", note: "All year",
+             text: "A little cone stuck hard to a rock. When the tide is in it goes off to feed, then comes back to the same spot.",
+             look: "Common limpet", places: []),
+        Find(id: "purse", set: .shore, name: "Mermaid's purse", note: "All year",
+             text: "A dark, leathery case with a point at each corner. A baby skate or shark grew inside it.",
+             look: "Mermaid's purse | Egg case skate beach | Skate egg case", places: []),
+        Find(id: "lugworm", set: .shore, name: "Lugworm cast", note: "All year, low tide",
+             text: "A curly heap of sand like spaghetti. The worm that made it is just below.",
+             look: "Lugworm cast | Arenicola marina cast", places: []),
+        Find(id: "hermitcrab", set: .shore, name: "Hermit crab", note: "All year, in rock pools",
+             text: "A crab that lives in somebody else's shell. When it grows, it moves house.",
+             look: "Pagurus bernhardus", places: []),
+        Find(id: "razor", set: .shore, name: "Razor shell", note: "All year",
+             text: "Long, thin and slightly curved, like an old-fashioned razor. The animal inside digs straight down.",
+             look: "Ensis", places: []),
+        Find(id: "anemone", set: .shore, name: "Beadlet anemone", note: "All year, in rock pools",
+             text: "Out of the water it is a blob of red jelly. Under the water it opens like a flower.",
+             look: "Actinia equina", places: []),
+        Find(id: "glass", set: .shore, name: "Sea glass", note: "All year",
+             text: "Broken glass that the sea has rubbed smooth and cloudy. It takes years.",
+             look: "Sea glass", places: []),
+        Find(id: "kelp", set: .shore, name: "Kelp", note: "All year, low tide",
+             text: "Big brown seaweed, like a leather belt. It grips the rock with something that looks like a root, and isn't.",
+             look: "Laminaria digitata", places: []),
+        Find(id: "cowrie", set: .shore, name: "Cowrie", note: "All year",
+             text: "A tiny pink shell with ridges and a slit. In the north they are called groatie buckies, and finding one is lucky.",
+             look: "Trivia monacha | Groatie buckie | Trivia arctica", places: [])
     ]
 }

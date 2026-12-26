@@ -22,11 +22,11 @@ struct MountainPage: View {
                     relief
                     VStack(alignment: .leading, spacing: 24) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(place.name).font(.system(size: 46, weight: .bold)).minimumScaleFactor(0.6)
+                            Text(place.name).font(.scaled(46, .bold)).minimumScaleFactor(0.6)
                             Text(hill.kind.rawValue).font(.title3).foregroundStyle(Paper.quiet)
                         }
                         controls
-                        Text(place.intro).font(.system(size: 23, weight: .medium)).lineSpacing(5)
+                        Text(place.intro).font(.scaled(23, .medium)).lineSpacing(5)
                         FigureRow(figures: figures)
                         climb
                     }

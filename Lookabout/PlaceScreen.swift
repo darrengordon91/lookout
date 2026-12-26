@@ -59,7 +59,7 @@ struct PlacePage: View {
                 if !place.facts.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         Heading("Good to know")
-                        ForEach(place.facts, id: \.self) { Text($0).font(.system(size: 17)).lineSpacing(4) }
+                        ForEach(place.facts, id: \.self) { Text($0).font(.scaled(17)).lineSpacing(4) }
                     }
                     .padding(.horizontal, 20)
                 }
@@ -91,7 +91,7 @@ struct PlacePage: View {
         var list: [Figure] = []
         if let number = place.number { list.append(Figure(value: "\(number)", label: "of \(Castles.all.count) castles")) }
         if let far = location.distanceText(to: place.coordinate) { list.append(Figure(value: far.replacingOccurrences(of: " away", with: ""), label: "Away")) }
-        list.append(Figure(value: place.kind.components(separatedBy: ", ").last ?? "Scotland", label: "Area"))
+        list.append(Figure(value: Region.area(at: place.coordinate), label: "Area"))
         return list
     }
 
@@ -99,14 +99,18 @@ struct PlacePage: View {
         Color.black
             .containerRelativeFrame(.vertical) { height, _ in height * 1.02 }
             .overlay(alignment: .top) {
-                PlacePhoto(url: photos.first?.url).containerRelativeFrame(.vertical) { height, _ in height * 0.66 }
+                Group {
+                    // Nobody has shared a photo of some beaches, so look down on the real thing
+                    if photos.isEmpty { FromAbove(place: place) } else { PlacePhoto(url: photos.first?.url) }
+                }
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.66 }
                     .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.25), .init(color: .clear, location: 0.5), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom) }
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(place.kind).font(.headline).opacity(0.9)
-                    Text(place.name).font(.system(size: 50, weight: .bold)).minimumScaleFactor(0.6)
-                    Text(place.story.isEmpty ? firstLines : place.intro).font(.system(size: 20)).lineSpacing(4).lineLimit(6)
+                    Text(place.name).font(.scaled(50, .bold)).minimumScaleFactor(0.6)
+                    Text(place.story.isEmpty ? firstLines : place.intro).font(.scaled(20)).lineSpacing(4).lineLimit(6)
                     if !pages.isEmpty {
                         Button { telling = true } label: {
                             Label("Start the story", systemImage: "play.fill").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 54).background(.white, in: Capsule())
@@ -146,12 +150,13 @@ struct PlaceBar: View {
         HStack(spacing: 10) {
             Button { withAnimation(.snappy) { journey.setVisited(place, date == nil) } } label: {
                 Label(date.map { $0.formatted(.dateTime.day().month().year()) } ?? been, systemImage: date == nil ? "circle" : "checkmark.circle.fill")
-                    .font(.headline).foregroundStyle(date == nil ? .black : .white)
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(date == nil ? .black : .white)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .background(date == nil ? .white : .black, in: Capsule())
                     .overlay(Capsule().stroke(.black, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
+            RoundButton(symbol: journey.isSaved(place) ? "bookmark.fill" : "bookmark", label: journey.isSaved(place) ? "Saved" : "Save for later") { withAnimation(.snappy) { journey.toggleSaved(place) } }
             RoundButton(symbol: "pencil.and.scribble", label: "Draw or write") { writing = true }
             RoundButton(symbol: "arrow.triangle.turn.up.right.diamond", label: "Directions") { directions() }
         }
@@ -166,5 +171,13 @@ struct PlaceBar: View {
         let item = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
         item.name = place.name
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving])
+    }
+}
+
+struct FromAbove: View {
+    let place: Place
+    var body: some View {
+        Map(initialPosition: .camera(MapCamera(centerCoordinate: place.coordinate, distance: 1500, heading: 0, pitch: 45)), interactionModes: [])
+            .mapStyle(.imagery(elevation: .realistic)).mapControlVisibility(.hidden).allowsHitTesting(false)
     }
 }

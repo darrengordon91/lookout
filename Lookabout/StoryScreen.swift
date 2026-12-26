@@ -16,7 +16,7 @@ struct Chapters: View {
                         Text(page.kind.rawValue).font(.subheadline.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).overlay(Capsule().stroke(.black, lineWidth: 1.2))
                     }
                     Heading(page.title)
-                    Text(page.text).font(.system(size: 19)).lineSpacing(7).fixedSize(horizontal: false, vertical: true)
+                    Text(page.text).font(.scaled(19)).lineSpacing(7).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 20)
                 if photos.indices.contains(index) { PhotoPlate(photo: photos[index]) }
@@ -41,7 +41,7 @@ struct FigureRow: View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(figure.value).font(.system(size: 24, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
+                    Text(figure.value).font(.scaled(24, .bold)).lineLimit(1).minimumScaleFactor(0.55)
                     Text(figure.label).font(.footnote).foregroundStyle(Paper.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,7 +66,7 @@ struct SmallMap: View {
             Map(initialPosition: .camera(MapCamera(centerCoordinate: place.coordinate, distance: area == nil ? 60_000 : 26_000)), interactionModes: []) {
                 if let area {
                     ForEach(Array(area.shapes.enumerated()), id: \.offset) { _, shape in
-                        MapPolygon(coordinates: shape).foregroundStyle(.black.opacity(0.05)).stroke(.black, lineWidth: 2)
+                        MapPolygon(coordinates: shape).foregroundStyle(.black.opacity(0.05)).stroke(.black, lineWidth: 1)
                     }
                 }
                 Annotation("", coordinate: place.coordinate) { PlacePin(place: place, visited: false, selected: true) }

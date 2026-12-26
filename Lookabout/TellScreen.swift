@@ -178,8 +178,8 @@ struct TellScreen: View {
                 if page.kind != .known {
                     Text(page.kind.rawValue).font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 12).padding(.vertical, 6).background(.white, in: Capsule())
                 }
-                Text(page.title).font(.system(size: 36, weight: .bold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Text(Self.short(page.text)).font(.system(size: 20)).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+                Text(page.title).font(.scaled(36, .bold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                Text(Self.short(page.text)).font(.scaled(20)).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
                 if place.story.isEmpty { Text("Shortened from Wikipedia, CC BY-SA 4.0").font(.caption).opacity(0.7) }
             }
             .id(index)
@@ -221,7 +221,7 @@ struct TellScreen: View {
     private var end: some View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(journey.visited[place.id] == nil ? "Now go and stand there" : "You've stood here").font(.system(size: 36, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                Text(journey.visited[place.id] == nil ? "Now go and stand there" : "You've stood here").font(.scaled(36, .bold)).fixedSize(horizontal: false, vertical: true)
                 if let far = location.distanceText(to: place.coordinate) { Text(far).font(.title3).opacity(0.8) }
             }
             VStack(alignment: .leading, spacing: 10) {
@@ -307,7 +307,7 @@ struct LighthouseView: View {
         ZStack {
             RadialGradient(colors: [.white, .white.opacity(0.25), .clear], center: .center, startRadius: 4, endRadius: 210).opacity(lit ? 1 : 0)
             Circle().fill(.white).frame(width: 14, height: 14).opacity(lit ? 1 : 0.25)
-            Text("\(count)").font(.system(size: 60, weight: .bold)).monospacedDigit().contentTransition(.numericText()).foregroundStyle(.white).offset(y: 110)
+            Text("\(count)").font(.scaled(60, .bold)).monospacedDigit().contentTransition(.numericText()).foregroundStyle(.white).offset(y: 110)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement().accessibilityLabel("A light that flashes once every fifteen seconds")
