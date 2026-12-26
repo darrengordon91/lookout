@@ -192,7 +192,7 @@ enum Region {
                 Source(title: "Highland HER: MHG12216", url: "https://her.highland.gov.uk/Monument/MHG12216"),
                 Source(title: "Wikipedia: Stoer Head Lighthouse", url: "https://en.wikipedia.org/wiki/Stoer_Head_Lighthouse"),
                 Source(title: "Undiscovered Scotland: Stoer Head", url: "https://undiscoveredscotland.co.uk/lochinver/stoerhead/index.html")
-            ], photoRadius: 250, story: Stories.stoer),
+            ], wiki: "Stoer Head Lighthouse", photoRadius: 250, story: Stories.stoer),
         Place(
             id: "hermit", category: .built, name: "Hermit's Castle", kind: "Concrete folly", symbol: "square.stack.3d.up",
             latitude: 58.16858, longitude: -5.31345, gridRef: "NC 05208 24758",

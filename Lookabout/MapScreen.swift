@@ -44,11 +44,11 @@ struct MapScreen: View {
         .onReceive(location.$location) { if let latest = $0 { journey.moved(to: latest) } }
         .onAppear {
             location.start()
-            if area == nil, journey.adventure == "castles" { camera = .automatic }
+            if area == nil, let adventure { camera = Self.all(of: adventure) }
         }
         .onChange(of: journey.adventure) { _, id in
             card = nil
-            if id == "castles" { withAnimation(.easeInOut(duration: 1.6)) { camera = .automatic } } else { home() }
+            if let picked = Adventures.find(id) { withAnimation(.easeInOut(duration: 1.6)) { camera = Self.all(of: picked) } } else { home() }
         }
         .task { await world.load() }
         .sensoryFeedback(.success, trigger: journey.visited.count)
@@ -141,6 +141,14 @@ struct MapScreen: View {
         if reduceMotion { camera = .camera(view) } else { withAnimation(.easeInOut(duration: 1.8)) { camera = .camera(view) } }
     }
 
+    /// Every place in the adventure, with some room round it
+    private static func all(of adventure: Adventure) -> MapCameraPosition {
+        let lats = adventure.places.map(\.latitude), lons = adventure.places.map(\.longitude)
+        guard adventure.id != "castles", let south = lats.min(), let north = lats.max(), let west = lons.min(), let east = lons.max() else { return .automatic }
+        return .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (south + north) / 2, longitude: (west + east) / 2),
+                                          span: MKCoordinateSpan(latitudeDelta: max(0.04, (north - south) * 1.35), longitudeDelta: max(0.08, (east - west) * 1.45))))
+    }
+
     private func home() {
         card = nil
         fly(to: Self.opening.centerCoordinate, distance: Self.opening.distance, pitch: Self.opening.pitch)
@@ -162,14 +170,16 @@ struct MapScreen: View {
                 }
             }
             .padding(.horizontal, 18)
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollViewReader { reader in ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chip("Everything", on: journey.adventure == nil) { journey.adventure = nil }
                     ForEach(Adventures.all) { item in
-                        chip(item.short, on: journey.adventure == item.id) { journey.adventure = journey.adventure == item.id ? nil : item.id }
+                        chip(item.short, on: journey.adventure == item.id) { journey.adventure = journey.adventure == item.id ? nil : item.id }.id(item.id)
                     }
                 }
                 .padding(.horizontal, 18)
+            }
+            .onChange(of: journey.adventure, initial: true) { _, id in if let id { withAnimation { reader.scrollTo(id, anchor: .center) } } }
             }
         }
         .padding(.top, 6).padding(.bottom, 12)

@@ -135,7 +135,7 @@ enum Assynt {
             Source(title: "Scottish Community Alliance: Realisation of the Dream", url: "https://scottishcommunityalliance.org.uk/?p=2658"),
             Source(title: "Press and Journal: 30 years on", url: "https://pressandjournal.co.uk/fp/news/highlands-islands/5318674/historic-assynt-land-buyout-marks-30th-anniversary"),
             Source(title: "Wikipedia: Assynt", url: "https://en.wikipedia.org/wiki/Assynt")
-        ], wiki: nil, photoRadius: 2500, story: Stories.crofters, reach: nil)
+        ], wiki: "Assynt", photoRadius: 2500, story: Stories.crofters, reach: nil)
 
     private static let p9 = Place(
         id: "lochinver", category: .built, name: "Lochinver", kind: "Fishing village", symbol: "ferry",
