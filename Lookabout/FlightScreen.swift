@@ -82,11 +82,11 @@ struct FlightScreen: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(stop.when).font(.headline).foregroundStyle(.white.opacity(0.85))
-            Text(stop.title).font(.system(.largeTitle, design: .serif, weight: .semibold))
-            Text(stop.text).font(.system(.title3, design: .serif)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+            Text(stop.title).font(.system(.largeTitle, weight: .bold))
+            Text(stop.text).font(.system(.title3)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Button { choose() } label: { Text(last ? "Start here" : "Read this story").font(.headline).frame(maxWidth: .infinity, minHeight: 36) }
-                    .buttonStyle(.borderedProminent)
+                    .foregroundStyle(.black).padding(.vertical, 7).background(.white, in: Capsule())
                 control("backward.end.fill", "Back") { if index > 0 { index -= 1 } }.disabled(index == 0)
                 control(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { playing.toggle() }
                 control(last ? "arrow.counterclockwise" : "forward.end.fill", last ? "Start again" : "Next") { index = last ? 0 : index + 1 }
@@ -96,14 +96,14 @@ struct FlightScreen: View {
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(22)
-        .background(Color("StoryColour").opacity(0.94).ignoresSafeArea())
+        .background(.black, ignoresSafeAreaEdges: .bottom)
         .id(index)
         .transition(.opacity)
     }
 
     private func control(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button { withAnimation(.easeInOut(duration: 0.4)) { action() } } label: {
-            Image(systemName: symbol).font(.headline).frame(width: 44, height: 50).background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Image(systemName: symbol).font(.headline).frame(width: 44, height: 50).background(.white.opacity(0.18), in: Capsule())
         }
         .accessibilityLabel(label)
     }

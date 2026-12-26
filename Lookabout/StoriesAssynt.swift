@@ -33,7 +33,7 @@ extension Stories {
         Page(id: 1, kind: .known, title: "Snow in April",
              text: "On the 13th of April 1941, six airmen took off from Kinloss to practise finding their way. The weather turned. It was some of the worst snow here for a hundred years. Their plane hit the mountain, and all six men died."),
         Page(id: 2, kind: .known, title: "Where they are",
-             text: "The mountain was so remote that the men were buried where they were found. They are still there. Their names were Drew, Emery, Kenny, Mitchell, Steyn and Tompsett."),
+             text: "The mountain was so remote that the men were buried where they were found. They are still there. It is a war grave, so everything is left as it is. Their names were Drew, Emery, Kenny, Mitchell, Steyn and Tompsett."),
         Page(id: 3, kind: .known, title: "Not forgotten",
              text: "The cairn on the grave needed replacing, and the place is very hard to reach. So a helicopter carried a new granite memorial up the mountain. You can read about the men at the old churchyard in Inchnadamph, without climbing anything.")
     ]
@@ -128,5 +128,32 @@ extension Stories {
              text: "In 1847 a Duke of Sutherland had paths laid and trees planted here. The paths you are walking on began then. Now local people look after the wood, and they have since 1995."),
         Page(id: 2, kind: .known, title: "Read the pebbles",
              text: "The stones on this beach are gneiss and quartzite. The gneiss is the stripy grey one. It is about three billion years old. Pick one up. You may never hold anything older. Then put it back for the next person.")
+    ]
+
+    static let canisp: [Page] = [
+        Page(id: 1, kind: .known, title: "The point of the comb",
+             text: "The name comes from old Norse words for a comb and a point. Look along the ridge and you can see it: a long back, rising to a single tip."),
+        Page(id: 2, kind: .known, title: "A white hat",
+             text: "The bottom is ancient grey gneiss. The middle is red sandstone. The top is pale quartzite, which is why Canisp looks as if it is wearing a white hat."),
+        Page(id: 3, kind: .known, title: "The one people miss",
+             text: "Canisp is more than a hundred metres higher than Suilven, five kilometres away. Hardly anybody visits it. At the top there is a big stone shelter to sit in, out of the wind, with everything in Assynt laid out below."),
+        Page(id: 4, kind: .known, title: "Bought by the people",
+             text: "In 2005 the local community bought this mountain, and Suilven too, along with the land around them.")
+    ]
+
+    static let conival: [Page] = [
+        Page(id: 1, kind: .known, title: "The hill of meeting",
+             text: "Conival probably means the hill of meeting, because this is where two mountains join. For a while it was even spelled as if it meant the enchanted hill. Nobody minds that mistake."),
+        Page(id: 2, kind: .known, title: "Which way does the rain go?",
+             text: "This mountain is on the great divide of Scotland. Rain that falls on one side runs west to the Atlantic. Rain that falls on the other side runs east to the North Sea. Two drops can land side by side and end up in different oceans."),
+        Page(id: 3, kind: .known, title: "What is under your feet",
+             text: "The path from Inchnadamph goes past the mouths of deep caves, about 1.4 kilometres long. People were here around 8,000 years ago.")
+    ]
+
+    static let culmor: [Page] = [
+        Page(id: 1, kind: .known, title: "The view from the back row",
+             text: "Suilven and Stac Pollaidh get all the photographs. Cùl Mòr is taller than both. Stand on top and the famous ones are below you, looking small."),
+        Page(id: 2, kind: .known, title: "Two tops",
+             text: "It has two summits, with a dip between them. The usual way up starts at Knockan Crag, follows an old stalkers' path, and ends in a scramble over boulders.")
     ]
 }

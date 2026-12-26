@@ -1,0 +1,237 @@
+import CoreLocation
+import SwiftUI
+
+/// The kind of day you want. Pick one and the map shows only that.
+struct Adventure: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let short: String
+    let line: String
+    let intro: String
+    let symbol: String
+    /// A place, or a find, whose photo goes on the front
+    let cover: String
+    let sets: [FindSet]
+
+    var places: [Place] {
+        switch id {
+        case "castles": Region.places.filter { $0.category == .castle }
+        case "mountains": Region.assynt.filter { $0.category == .hill }.sorted { (Hills.find($0.id)?.height ?? 0) > (Hills.find($1.id)?.height ?? 0) }
+        default: (Adventures.stops[id] ?? []).compactMap { stop in Region.assynt.first { $0.id == stop } }
+        }
+    }
+    var finds: [Find] { sets.flatMap(\.finds) }
+}
+
+enum Adventures {
+    static func find(_ id: String?) -> Adventure? { all.first { $0.id == id } }
+
+    static let all: [Adventure] = [
+        Adventure(id: "castles", title: "Castles with the family", short: "Castles", line: "Towers, sieges and room to run about.",
+                  intro: "Sixty-four castles, all over Scotland. Start with the nearest. Stand beside it and it joins your collection.",
+                  symbol: "crown", cover: "castle-Eilean Donan", sets: []),
+        Adventure(id: "mountains", title: "Munros and mountains", short: "Mountains", line: "A long walk up, and the whole world at the top.",
+                  intro: "Seven mountains around Assynt. Two are Munros. Turn each one in your hands before you climb it.",
+                  symbol: "mountain.2", cover: "Suilven", sets: []),
+        Adventure(id: "shore", title: "A day by the sea", short: "The sea", line: "Rock towers, a tiny castle and very old pebbles.",
+                  intro: "Beaches and cliffs along one coast. Easy to do two or three in a day, with a picnic in the middle.",
+                  symbol: "water.waves", cover: "oldman", sets: []),
+        Adventure(id: "past", title: "People who were here", short: "People", line: "A siege, a secret and a house that burned.",
+                  intro: "Eight places where something happened. Each one has a story to hear while you stand in it.",
+                  symbol: "figure.walk", cover: "calda", sets: []),
+        Adventure(id: "wild", title: "Wild things", short: "Wildlife", line: "Go quietly. Eagles, otters and flowers.",
+                  intro: "Twenty-seven birds, animals and plants to find. They are in black and white until you do.",
+                  symbol: "pawprint", cover: "find-seaeagle", sets: [.bird, .animal, .plant]),
+        Adventure(id: "rocks", title: "Three billion years", short: "Rocks", line: "Nine rocks, and the arguments about them.",
+                  intro: "The oldest rock in Britain is here, and you can put your hand on it. Collect all nine.",
+                  symbol: "square.3.layers.3d", cover: "split", sets: [.rock])
+    ]
+
+    static let stops: [String: [String]] = [
+        "shore": ["hermit", "split", "bothy", "broch", "stoer", "oldman", "whiteshore"],
+        "past": ["ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver"],
+        "wild": ["whiteshore", "bonecaves", "oldman", "stoer", "Quinag", "lochinver", "crofters", "kylesku"],
+        "rocks": ["split", "knockan", "bonecaves", "ardvreck", "hermit", "oldman", "whiteshore"]
+    ]
+}
+
+extension World {
+    func cover(_ adventure: Adventure) -> URL? {
+        if adventure.cover.hasPrefix("find-"), let find = Finds.all.first(where: { "find-" + $0.id == adventure.cover }) { return photo(of: find)?.url }
+        let place = Region.places.first { $0.id == adventure.cover || $0.id.hasPrefix(adventure.cover) } ?? adventure.places.first
+        return place.flatMap { photos(for: $0).first?.url }
+    }
+}
+
+struct AdventuresScreen: View {
+    @EnvironmentObject private var world: World
+    @EnvironmentObject private var journey: Journey
+    @State private var open: Adventure?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("What kind of day is it?").font(.system(size: 40, weight: .bold)).padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 8)
+                ForEach(Adventures.all) { item in
+                    Button { open = item } label: { card(item) }.buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 24)
+        }
+        .background(.white)
+        .fullScreenCover(item: $open) { AdventurePage(adventure: $0) }
+    }
+
+    private func card(_ item: Adventure) -> some View {
+        let places = item.places
+        let total = item.sets.isEmpty ? places.count : item.finds.count
+        let done = item.sets.isEmpty ? places.filter { journey.visited[$0.id] != nil }.count : item.finds.filter { journey.found[$0.id] != nil }.count
+        return PlacePhoto(url: world.cover(item)).frame(height: 300)
+            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.25), endPoint: .bottom) }
+            .overlay(alignment: .topLeading) {
+                if journey.adventure == item.id { Text("On your map").font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 14).padding(.vertical, 8).background(.white, in: Capsule()).padding(16) }
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(item.title).font(.system(size: 32, weight: .bold))
+                    Text(item.line).font(.system(size: 18)).opacity(0.9)
+                    HStack(spacing: 12) {
+                        GeometryReader { box in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.white.opacity(0.3))
+                                Capsule().fill(.white).frame(width: box.size.width * CGFloat(done) / CGFloat(max(total, 1)))
+                            }
+                        }
+                        .frame(height: 4)
+                        Text("\(done) of \(total)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    }
+                    .padding(.top, 8)
+                }
+                .multilineTextAlignment(.leading).foregroundStyle(.white).padding(20)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .contentShape(Rectangle())
+    }
+}
+
+struct AdventurePage: View {
+    let adventure: Adventure
+    @EnvironmentObject private var world: World
+    @EnvironmentObject private var journey: Journey
+    @EnvironmentObject private var location: LocationModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var open: Place?
+    @State private var flying = false
+    @State private var landed: Place?
+
+    private var stops: [Place] {
+        guard adventure.id != "mountains", let here = location.location else { return adventure.places }
+        func far(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.latitude, longitude: p.longitude)) }
+        return adventure.places.sorted { far($0) < far($1) }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                cover
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(adventure.intro).font(.system(size: 23, weight: .medium)).lineSpacing(5)
+                    if adventure.id == "rocks" {
+                        Button { flying = true } label: { Label("Fly through it", systemImage: "play.fill") }.buttonStyle(QuietButton())
+                    }
+                }
+                .padding(20)
+                ForEach(adventure.sets) { set in
+                    FindsRow(finds: set.finds, title: set.rawValue).padding(.horizontal, 20).padding(.vertical, 18)
+                }
+                if !adventure.sets.isEmpty { Heading("Where to go").padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14) }
+                ForEach(stops) { place in
+                    Button { open = place } label: {
+                        if let hill = Hills.find(place.id), adventure.id == "mountains" { HillRow(hill: hill) } else { stop(place) }
+                    }
+                    .buttonStyle(.plain)
+                }
+                if adventure.id == "mountains" { munros }
+            }
+            .padding(.bottom, 24)
+        }
+        .ignoresSafeArea(edges: .top)
+        .background(.white)
+        .overlay(alignment: .topTrailing) { RoundButton(symbol: "xmark", label: "Close") { dismiss() }.padding(.horizontal, 16) }
+        .safeAreaInset(edge: .bottom) {
+            let on = journey.adventure == adventure.id
+            Button { journey.adventure = on ? nil : adventure.id; if !on { journey.tab = .map }; dismiss() } label: { Text(on ? "Take it off the map" : "Start this one") }
+                .buttonStyle(SolidButton())
+                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4).background(.white)
+        }
+        .fullScreenCover(item: $open) { PlacePages(place: $0) }
+        .fullScreenCover(isPresented: $flying, onDismiss: { open = landed; landed = nil }) { FlightScreen { landed = $0 } }
+    }
+
+    private var cover: some View {
+        PlacePhoto(url: world.cover(adventure)).frame(height: 460)
+            .overlay { LinearGradient(colors: [.black.opacity(0.2), .clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom) }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(adventure.title).font(.system(size: 46, weight: .bold)).minimumScaleFactor(0.7)
+                    Text(adventure.line).font(.title3)
+                }
+                .foregroundStyle(.white).padding(20)
+            }
+    }
+
+    private func stop(_ place: Place) -> some View {
+        let been = journey.visited[place.id] != nil
+        return PlacePhoto(url: world.photos(for: place).first?.url).frame(height: 230)
+            .grayscale(been ? 0 : 1)
+            .overlay { LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom) }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(place.name).font(.title2.weight(.bold))
+                    Text([place.kind, location.distanceText(to: place.coordinate)].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).opacity(0.9)
+                }
+                .multilineTextAlignment(.leading).foregroundStyle(.white).padding(18)
+            }
+            .overlay(alignment: .topTrailing) { if been { Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(.black, .white).padding(14) } }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(Rectangle())
+            .padding(.horizontal, 16).padding(.bottom, 12)
+    }
+
+    private var munros: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Heading("What's a Munro?")
+            Text("A Scottish mountain over 3,000 feet, or 914 metres. Assynt has two. Corbetts come next, from 762 metres, then Grahams, from 610. Suilven is only a Graham. Nobody who has seen it thinks that matters.")
+                .font(.system(size: 19)).lineSpacing(6)
+        }
+        .padding(20).padding(.vertical, 24)
+    }
+}
+
+/// A mountain from the side people know it by.
+struct HillRow: View {
+    let hill: Hill
+    @EnvironmentObject private var journey: Journey
+
+    var body: some View {
+        let climbed = journey.visited[hill.id] != nil
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(hill.id).font(.system(size: 32, weight: .bold))
+                Spacer()
+                Text("\(hill.height) m").font(.title2.weight(.semibold)).monospacedDigit()
+            }
+            .padding(.horizontal, 20)
+            HStack(spacing: 6) {
+                if climbed { Image(systemName: "checkmark.circle.fill") }
+                Text(climbed ? "Climbed" : hill.kind.rawValue)
+            }
+            .font(.headline).foregroundStyle(climbed ? .black : Paper.quiet).padding(.horizontal, 20).padding(.top, 2)
+            Image(uiImage: UIImage(named: hill.file + "-face.jpg") ?? UIImage()).resizable().scaledToFit()
+                .overlay(alignment: .bottom) { LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 70) }
+                .accessibilityHidden(true)
+        }
+        .padding(.top, 30)
+        .contentShape(Rectangle())
+    }
+}

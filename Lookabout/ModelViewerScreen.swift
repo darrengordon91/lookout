@@ -15,7 +15,7 @@ struct ModelViewerScreen: View {
             ForEach(model.hotspots) { spot in
                 if let point = orbit.points[spot.id] {
                     Button { chosen = spot } label: {
-                        Text("\(spot.id)").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        Text("\(spot.id)").font(.subheadline.weight(.semibold)).foregroundStyle(.black)
                             .frame(width: 32, height: 32)
                             .background(.regularMaterial, in: Circle())
                             .overlay(Circle().stroke(chosen == spot ? Color.accentColor : .white, lineWidth: 2))
@@ -53,18 +53,21 @@ struct ModelViewerScreen: View {
 
 final class OrbitModel: ObservableObject {
     @Published var points: [Int: CGPoint] = [:]
+    fileprivate var travel: ((Pose) -> Void)?
+    func take(_ pose: Pose) { travel?(pose) }
 }
 
 struct OrbitView: UIViewRepresentable {
     let model: SiteModel
     let orbit: OrbitModel
+    var dark = false
+    var start: Pose?
 
-    func makeCoordinator() -> Coordinator { Coordinator(model: model, orbit: orbit) }
+    func makeCoordinator() -> Coordinator { Coordinator(model: model, orbit: orbit, start: start) }
 
     func makeUIView(context: Context) -> ARView {
         let view = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
-        view.environment.background = .color(UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0.10, green: 0.12, blue: 0.14, alpha: 1) : UIColor(red: 0.87, green: 0.90, blue: 0.92, alpha: 1) })
+        view.environment.background = .color(UIColor(white: dark ? 0.06 : 0.955, alpha: 1))
         context.coordinator.setUp(view)
         return view
     }
@@ -82,12 +85,18 @@ struct OrbitView: UIViewRepresentable {
         private var angle: Float
         private var tilt: Float = 0.24
         private var distance: Float
+        private var height: Float
+        private var pose: Pose?
+        private let reports: Bool
 
-        init(model: SiteModel, orbit: OrbitModel) {
+        init(model: SiteModel, orbit: OrbitModel, start: Pose?) {
             self.model = model
             self.orbit = orbit
             angle = model.startAngle
-            distance = model.viewDistance
+            reports = start == nil
+            distance = start?.distance ?? model.viewDistance
+            height = start?.height ?? model.centreHeight
+            if let start { angle = start.angle; tilt = start.tilt }
         }
 
         func setUp(_ view: ARView) {
@@ -109,14 +118,26 @@ struct OrbitView: UIViewRepresentable {
             pinch.delegate = self
             view.addGestureRecognizer(pan)
             view.addGestureRecognizer(pinch)
+            orbit.travel = { [weak self] in self?.pose = $0 }
             move()
-            subscription = view.scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in
-                DispatchQueue.main.async { self?.project() }
+            subscription = view.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+                self?.travel(Float(event.deltaTime))
+                if self?.reports == true { DispatchQueue.main.async { self?.project() } }
             }
         }
 
+        private func travel(_ time: Float) {
+            guard let pose else { return }
+            let share = min(1, time * 0.5)
+            angle += (pose.angle - angle) * share
+            tilt += (pose.tilt - tilt) * share
+            distance += (pose.distance - distance) * share
+            height += (pose.height - height) * share
+            move()
+        }
+
         private func move() {
-            let target = SIMD3<Float>(0, model.centreHeight, 0)
+            let target = SIMD3<Float>(0, height, 0)
             let offset = SIMD3<Float>(sin(angle) * cos(tilt), sin(tilt), cos(angle) * cos(tilt)) * distance
             camera.look(at: target, from: target + offset, relativeTo: nil)
         }

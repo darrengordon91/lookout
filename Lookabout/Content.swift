@@ -26,14 +26,16 @@ struct SiteModel: Hashable {
     let viewDistance: Float
     let startAngle: Float
     let hotspots: [Hotspot]
+    var smallScale: Float = 0.02
+    var canBeFullSize = true
 }
 
 enum Category: String, CaseIterable, Identifiable {
     case castle = "Castles"
     case built = "Old places"
-    case rock = "Rock and shore"
-    case wild = "Woods and wildlife"
-    case hill = "Hills"
+    case rock = "Shore and rock"
+    case wild = "Woods"
+    case hill = "Mountains"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -44,15 +46,8 @@ enum Category: String, CaseIterable, Identifiable {
         case .hill: "mountain.2"
         }
     }
-    var colour: Color {
-        switch self {
-        case .castle: Color(red: 0.60, green: 0.18, blue: 0.24)
-        case .built: Color(red: 0.72, green: 0.36, blue: 0.16)
-        case .rock: Color(red: 0.07, green: 0.42, blue: 0.62)
-        case .wild: Color(red: 0.20, green: 0.46, blue: 0.24)
-        case .hill: Color(red: 0.36, green: 0.36, blue: 0.40)
-        }
-    }
+    /// The land and the photos bring the colour
+    var colour: Color { .black }
 }
 
 struct Place: Identifiable, Hashable {
@@ -66,8 +61,6 @@ struct Place: Identifiable, Hashable {
     let gridRef: String
     let intro: String
     let facts: [String]
-    let lookFor: [String]
-    let care: String
     let model: SiteModel?
     let sources: [Source]
     var wiki: String? = nil
@@ -105,14 +98,6 @@ enum Region {
                 "Holes for floor beams suggest it had four levels, with a stair tower at the south-east corner.",
                 "It was probably rebuilt in the 1590s, when a square upper tower was added on top of the round one."
             ],
-            lookFor: [
-                "Holes in the wall where wooden floors used to sit",
-                "Two stone arches",
-                "What is left of the round stair tower",
-                "A place where the stonework changes",
-                "A low bank across the neck of land"
-            ],
-            care: "Look from outside. The walls are fragile. Loch levels can cover part of the way out, so check before you cross.",
             model: SiteModel(
                 file: "ardvreck", title: "Ardvreck, about 1600",
                 evidence: "Known: the 12 by 10 metre plan, four levels, the round stair tower with its square top, the small corbelled turret. Our best guess: the exact height, windows, roof and chimneys.",
@@ -141,14 +126,6 @@ enum Region {
                 "A knocking stone, used for preparing grain, was found still filled with burned grain.",
                 "Historic Assynt's chairman has said it may have stood about 13 metres high."
             ],
-            lookFor: [
-                "The big triangular stone over the door",
-                "Small rooms hidden inside the wall, by the entrance",
-                "Steps inside the wall",
-                "How the stones hold together without any mortar",
-                "The side the sea has taken away"
-            ],
-            care: "It stands on rocks above the sea. Stay off the walls, and keep back from the edge.",
             model: SiteModel(
                 file: "broch", title: "Clachtoll, about 2,000 years ago",
                 evidence: "Known: the width, wall thickness, north-east door, triangular lintel and rooms inside the wall. Our best guess: the height, the upper floor and the timber. The roof is left off because nobody knows what it looked like. The gap is cut away so you can see in.",
@@ -175,13 +152,6 @@ enum Region {
                 "Nobody is quite sure how it got here. One record says a piece of cliff slid down. Some geology books say it is the end of an arch that fell in.",
                 "Next to it are the remains of a fort whose stones were melted by fire. It is called vitrified walling."
             ],
-            lookFor: [
-                "Red rock and grey rock on the same beach",
-                "The slanting layers in the red rock",
-                "Cracks in the sandstone that look like dried mud",
-                "Which story you believe: did it slide, or was it an arch?"
-            ],
-            care: "Check the tide. Keep back from the edges, and do not climb on the rock.",
             model: nil,
             sources: [
                 Source(title: "The Prophecies of the Brahan Seer", url: "https://www.gutenberg.org/ebooks/57840"),
@@ -199,12 +169,6 @@ enum Region {
                 "The catch was kept cold in an ice house a little to the north-east.",
                 "There is a display inside about how it worked."
             ],
-            lookFor: [
-                "The ice house, dug into the ground nearby",
-                "Two different beaches, one on each side",
-                "A good place to stand and see the sea"
-            ],
-            care: "Winter opening is not confirmed. Keep back from the rocks at the shore.",
             model: nil,
             sources: [
                 Source(title: "Scottish Geology Trust: Clachtoll walk", url: "https://geoguide.scottishgeologytrust.org/page/4236"),
@@ -222,13 +186,6 @@ enum Region {
                 "Keepers and their families lived here until it became automatic in 1978.",
                 "It flashes white once every 15 seconds."
             ],
-            lookFor: [
-                "The flash. Count to 15 and wait for the next one",
-                "The black top and the white tower",
-                "Birds sitting out on the cliffs",
-                "How far out to sea you can see"
-            ],
-            care: "There are high cliffs and no barrier in places. Hold hands, stay well back, and do not go in strong wind.",
             model: nil,
             sources: [
                 Source(title: "Undiscovered Scotland: Stoer Head Lighthouse", url: "https://www.undiscoveredscotland.co.uk/lochinver/stoerhead/index.html"),
@@ -245,13 +202,6 @@ enum Region {
                 "He is said to have spent only one weekend in it once it was finished.",
                 "It was cast in concrete on the spot. The glass and the door have gone."
             ],
-            lookFor: [
-                "Small square holes down one side",
-                "A very narrow way in",
-                "Where the concrete ends and the rock begins",
-                "White sand and grey rock side by side"
-            ],
-            care: "The rocks are uneven and slippery when wet. Go slowly and hold hands.",
             model: nil,
             sources: [
                 Source(title: "Highland HER: MHG51109", url: "https://her.highland.gov.uk/monument/MHG51109"),
@@ -268,14 +218,6 @@ enum Region {
                 "The community has looked after the woods since 1995.",
                 "Herons live here. If you are quiet at the shore, you may see an otter hunting in the kelp."
             ],
-            lookFor: [
-                "Pebbles in as many colours as you can find",
-                "A heron",
-                "Lichen on the tree trunks",
-                "Kelp moving in the water",
-                "An otter, if you are very quiet"
-            ],
-            care: "The paths are narrow in places. Keep back from the water, and leave the pebbles where they are.",
             model: nil,
             sources: [
                 Source(title: "Culag Community Woodland Trust", url: "https://culagwoods.org.uk/"),

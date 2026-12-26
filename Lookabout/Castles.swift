@@ -88,13 +88,7 @@ extension Place {
         self.init(
             id: "castle-" + castle.wiki, category: .castle, name: castle.name, kind: "Castle, " + castle.area, symbol: "crown",
             latitude: Castles.exact[castle.wiki]?.latitude ?? entry.latitude, longitude: Castles.exact[castle.wiki]?.longitude ?? entry.longitude, gridRef: "",
-            intro: entry.intro, facts: [], lookFor: [
-                "The way in, and how it was defended",
-                "The oldest-looking stone you can find",
-                "Somewhere a person could have kept watch",
-                "Something that has been mended or changed"
-            ],
-            care: "Check opening times before you go. If it is a ruin, look from outside unless there is a marked way in.",
+            intro: entry.intro, facts: [],
             model: nil,
             sources: entry.page.map { [Source(title: "Wikipedia: " + castle.name + " (CC BY-SA 4.0)", url: $0.absoluteString)] } ?? [],
             wiki: castle.wiki, number: castle.number, photoRadius: 250, story: [])

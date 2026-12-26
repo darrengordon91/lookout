@@ -26,11 +26,13 @@ struct PlaceModelScreen: View {
                 Spacer()
                 VStack(spacing: 12) {
                     Text(message).font(.subheadline).multilineTextAlignment(.center)
-                    Picker("Size", selection: $fullSize) {
-                        Text("Small").tag(false)
-                        Text("Full size").tag(true)
+                    if model.canBeFullSize {
+                        Picker("Size", selection: $fullSize) {
+                            Text("Small").tag(false)
+                            Text("Full size").tag(true)
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
                 }
                 .padding(16)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -118,7 +120,7 @@ struct PlacementARView: UIViewRepresentable {
             }
             remove()
             let new = AnchorEntity(world: position)
-            entity.transform = Transform(scale: SIMD3<Float>(repeating: parent.fullSize ? 1 : 0.02))
+            entity.transform = Transform(scale: SIMD3<Float>(repeating: parent.fullSize ? 1 : parent.model.smallScale))
             new.addChild(entity)
             let sun = DirectionalLight()
             sun.light.intensity = 2200

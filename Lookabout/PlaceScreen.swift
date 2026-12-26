@@ -1,212 +1,165 @@
 import MapKit
 import SwiftUI
 
-struct PlaceScreen: View {
-    @State private var place: Place
-    @EnvironmentObject private var location: LocationModel
-    @EnvironmentObject private var world: World
-    @EnvironmentObject private var journey: Journey
+/// Holds a page and lets one place lead to the next.
+struct PlacePages: View {
+    @State private var trail: [Place]
     @Environment(\.dismiss) private var dismiss
+
+    init(place: Place) { _trail = State(initialValue: [place]) }
+
+    var body: some View {
+        let place = trail[trail.count - 1]
+        Group {
+            if let hill = Hills.find(place.id) { MountainPage(place: place, hill: hill, go: go) } else { PlacePage(place: place, go: go) }
+        }
+        .id(place.id)
+        .transition(.opacity)
+        .overlay(alignment: .top) {
+            HStack {
+                if trail.count > 1 { RoundButton(symbol: "chevron.left", label: "Back") { _ = withAnimation { trail.removeLast() } } }
+                Spacer()
+                RoundButton(symbol: "xmark", label: "Close") { dismiss() }
+            }
+            .padding(.horizontal, 16)
+        }
+        .background(.white)
+    }
+
+    private func go(_ next: Place) { withAnimation(.easeInOut(duration: 0.3)) { trail.append(next) } }
+}
+
+struct PlacePage: View {
+    let place: Place
+    let go: (Place) -> Void
+    @EnvironmentObject private var world: World
+    @EnvironmentObject private var location: LocationModel
     @StateObject private var orbit = OrbitModel()
-    @State private var then = false
-    @State private var current = 0
     @State private var showAR = false
     @State private var show3D = false
-    @State private var reading = false
-    @State private var writing = false
-    @State private var seen: Set<String> = []
-    @State private var expanded = false
-
-    init(place: Place) { _place = State(initialValue: place) }
+    @State private var telling = false
 
     private var photos: [Photo] { world.photos(for: place) }
+    private var pages: [Page] { place.story.isEmpty ? (place.wiki.flatMap { world.articles[$0] } ?? []) : place.story }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                hero
-                VStack(alignment: .leading, spacing: 28) {
-                    heading
-                    if !place.story.isEmpty { storyButton }
-                    if let model = place.model { reconstruction(model) }
-                    lookFor
-                    actions
-                    if !place.facts.isEmpty {
-                        section("Good to know") { ForEach(place.facts, id: \.self) { Text($0) } }
+            VStack(alignment: .leading, spacing: 48) {
+                VStack(alignment: .leading, spacing: 24) {
+                    hero
+                    VStack(alignment: .leading, spacing: 24) {
+                        FigureRow(figures: figures)
                     }
-                    section("Take care") { Text(place.care) }
-                    if let leads = Leads.all[place.id] { leadsOn(leads) }
-                    sources
+                    .padding(.horizontal, 20)
                 }
-                .padding(20)
+                if let model = place.model { reconstruction(model) }
+                FindsRow(finds: Finds.at(place.id)).padding(.horizontal, 20)
+                SmallMap(place: place)
+                Chapters(pages: pages, photos: Array(photos.dropFirst()))
+                if !place.facts.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Heading("Good to know")
+                        ForEach(place.facts, id: \.self) { Text($0).font(.system(size: 17)).lineSpacing(4) }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                LeadsOn(place: place, go: go).padding(.horizontal, 20)
+                SourcesList(place: place).padding(.horizontal, 20)
             }
+            .padding(.bottom, 30)
         }
-        .id(place.id)
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40).background(.regularMaterial, in: Circle())
-            }
-            .padding(14).accessibilityLabel("Close")
+        .safeAreaInset(edge: .bottom) { PlaceBar(place: place) }
+        .task {
+            await world.loadGallery(place)
+            if place.story.isEmpty { await world.loadArticle(place) }
         }
-        .task(id: place.id) { await world.loadGallery(place) }
         .fullScreenCover(isPresented: $showAR) { if let model = place.model { PlaceModelScreen(model: model) } }
+        .fullScreenCover(isPresented: $telling) { TellScreen(place: place, pages: pages, go: go) }
         .fullScreenCover(isPresented: $show3D) { if let model = place.model { ModelViewerScreen(model: model) } }
-        .fullScreenCover(isPresented: $reading) { StoryScreen(place: place, photo: photos.first?.url) }
-        .sheet(isPresented: $writing) { EntryEditor(placeID: place.id) }
+    }
+
+    /// Wikipedia introductions can run on
+    private var firstLines: String {
+        let parts = place.intro.components(separatedBy: ". ")
+        guard parts.count > 2 else { return place.intro }
+        return parts.prefix(2).joined(separator: ". ") + "."
+    }
+
+    private var figures: [Figure] {
+        if let known = Figures.all[place.id] { return known }
+        var list: [Figure] = []
+        if let number = place.number { list.append(Figure(value: "\(number)", label: "of \(Castles.all.count) castles")) }
+        if let far = location.distanceText(to: place.coordinate) { list.append(Figure(value: far.replacingOccurrences(of: " away", with: ""), label: "Away")) }
+        list.append(Figure(value: place.kind.components(separatedBy: ", ").last ?? "Scotland", label: "Area"))
+        return list
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .bottom) {
-                if then, let model = place.model {
-                    OrbitView(model: model, orbit: orbit)
-                } else if photos.isEmpty {
-                    ZStack {
-                        place.category.colour
-                        Image(systemName: place.symbol).font(.system(size: 64)).foregroundStyle(.white.opacity(0.8))
+        Color.black
+            .containerRelativeFrame(.vertical) { height, _ in height * 1.02 }
+            .overlay(alignment: .top) {
+                PlacePhoto(url: photos.first?.url).containerRelativeFrame(.vertical) { height, _ in height * 0.66 }
+                    .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.25), .init(color: .clear, location: 0.5), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom) }
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(place.kind).font(.headline).opacity(0.9)
+                    Text(place.name).font(.system(size: 50, weight: .bold)).minimumScaleFactor(0.6)
+                    Text(place.story.isEmpty ? firstLines : place.intro).font(.system(size: 20)).lineSpacing(4).lineLimit(6)
+                    if !pages.isEmpty {
+                        Button { telling = true } label: {
+                            Label("Start the story", systemImage: "play.fill").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 54).background(.white, in: Capsule())
+                        }
+                        .buttonStyle(.plain).padding(.top, 8)
                     }
-                } else {
-                    TabView(selection: $current) {
-                        ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in PlacePhoto(url: photo.url).tag(index) }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: photos.count > 1 && place.model == nil ? .always : .never))
+                    if let photo = photos.first { Link("\(photo.credit), \(photo.licence)", destination: photo.page).font(.caption).opacity(0.7).lineLimit(1) }
                 }
-                if place.model != nil {
-                    Picker("When", selection: $then) {
-                        Text("Now").tag(false)
-                        Text("Then").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(6)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .frame(width: 220)
-                    .padding(.bottom, 14)
-                }
+                .foregroundStyle(.white).padding(20)
             }
-            .frame(height: 340)
-            Group {
-                if then {
-                    Text("A reconstruction. Some of it is our best guess.")
-                } else if photos.indices.contains(current) {
-                    Link("Photo: \(photos[current].credit), \(photos[current].licence)", destination: photos[current].page).lineLimit(2)
-                }
-            }
-            .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
-        }
-    }
-
-    private var heading: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(place.name).font(.largeTitle.weight(.bold))
-            Text([place.kind, location.distanceText(to: place.coordinate)].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
-            Text(place.intro).font(.title3).lineLimit(long && !expanded ? 4 : nil)
-            if long { Button(expanded ? "Show less" : "Read more") { withAnimation { expanded.toggle() } }.font(.headline).frame(minHeight: 36) }
-            Button { journey.setVisited(place, journey.visited[place.id] == nil) } label: {
-                Label(journey.visited[place.id].map { "You were here on \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "I've been here",
-                      systemImage: journey.visited[place.id] == nil ? "circle" : "checkmark.circle.fill")
-                    .font(.headline).frame(minHeight: 44)
-            }
-        }
-    }
-
-    private var storyButton: some View {
-        Button { reading = true } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Read the story").font(.subheadline.weight(.medium)).opacity(0.85)
-                Text(place.story[0].title).font(.system(.title, design: .serif, weight: .semibold)).multilineTextAlignment(.leading)
-                Text("\(place.story.count) short parts to read aloud").font(.subheadline).opacity(0.85)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(Color("StoryColour"), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 
     private func reconstruction(_ model: SiteModel) -> some View {
-        section(model.title) {
-            HStack(spacing: 10) {
-                Button { showAR = true } label: { Label("Stand it up here", systemImage: "arkit").font(.headline).frame(maxWidth: .infinity, minHeight: 40) }.buttonStyle(.borderedProminent)
-                Button { show3D = true } label: { Label("Explore", systemImage: "rotate.3d").font(.headline).frame(minHeight: 40) }.buttonStyle(.bordered)
-            }
-            Text(model.evidence).font(.footnote).foregroundStyle(.secondary)
-        }
-    }
-
-    /// Castle introductions borrowed from Wikipedia can run on
-    private var long: Bool { place.story.isEmpty && place.intro.count > 220 }
-
-    private func leadsOn(_ leads: [Lead]) -> some View {
-        section("Where this leads") {
-            ForEach(leads) { lead in
-                if let next = lead.place {
-                    Button { go(next) } label: {
-                        HStack(spacing: 14) {
-                            PlacePhoto(url: world.photos(for: next).first?.url).frame(width: 92, height: 72).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(lead.why).font(.headline).multilineTextAlignment(.leading)
-                                Text(next.name).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 16) {
+            Heading("As it was").padding(.horizontal, 20)
+            OrbitView(model: model, orbit: orbit).frame(height: 360)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 10) {
+                    Button("Stand it up here") { showAR = true }.buttonStyle(SolidButton())
+                    Button("Look closer") { show3D = true }.buttonStyle(QuietButton())
                 }
+                Text(model.evidence).font(.footnote).foregroundStyle(Paper.quiet)
             }
+            .padding(.horizontal, 20)
         }
     }
+}
 
-    private func go(_ next: Place) {
-        current = 0
-        then = false
-        expanded = false
-        seen = []
-        withAnimation(.easeInOut(duration: 0.3)) { place = next }
-    }
+struct PlaceBar: View {
+    let place: Place
+    var been = "I've been here"
+    @EnvironmentObject private var journey: Journey
+    @State private var writing = false
 
-    private var lookFor: some View {
-        section("Look for") {
-            ForEach(place.lookFor, id: \.self) { item in
-                Button { if seen.contains(item) { seen.remove(item) } else { seen.insert(item) } } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Image(systemName: seen.contains(item) ? "eye.fill" : "eye")
-                        Text(item).font(.title3).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: 44)
-                }
-                .accessibilityAddTraits(seen.contains(item) ? .isSelected : [])
-            }
-        }
-    }
-
-    private var actions: some View {
+    var body: some View {
+        let date = journey.visited[place.id]
         HStack(spacing: 10) {
-            Button { writing = true } label: { Label("Draw it", systemImage: "pencil.and.scribble").font(.headline).frame(maxWidth: .infinity, minHeight: 40) }
-            Button { directions() } label: { Label("Directions", systemImage: "car").font(.headline).frame(maxWidth: .infinity, minHeight: 40) }
-        }
-        .buttonStyle(.bordered)
-    }
-
-    private var sources: some View {
-        section("Where this comes from") {
-            ForEach(place.sources, id: \.self) { source in
-                if let url = URL(string: source.url) { Link(source.title, destination: url).font(.subheadline) }
+            Button { withAnimation(.snappy) { journey.setVisited(place, date == nil) } } label: {
+                Label(date.map { $0.formatted(.dateTime.day().month().year()) } ?? been, systemImage: date == nil ? "circle" : "checkmark.circle.fill")
+                    .font(.headline).foregroundStyle(date == nil ? .black : .white)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(date == nil ? .white : .black, in: Capsule())
+                    .overlay(Capsule().stroke(.black, lineWidth: 1.5))
             }
-            if !photos.isEmpty { Text("Photos from Wikimedia Commons. Tap a credit to see the original.").font(.subheadline).foregroundStyle(.secondary) }
-            if !place.gridRef.isEmpty { Text("Grid reference \(place.gridRef)").font(.subheadline).foregroundStyle(.secondary) }
+            .buttonStyle(.plain)
+            RoundButton(symbol: "pencil.and.scribble", label: "Draw or write") { writing = true }
+            RoundButton(symbol: "arrow.triangle.turn.up.right.diamond", label: "Directions") { directions() }
         }
-    }
-
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.title2.weight(.semibold))
-            content()
-        }
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
+        .background(.white)
+        .overlay(alignment: .top) { Rectangle().fill(Paper.line).frame(height: 1) }
+        .sensoryFeedback(.success, trigger: date)
+        .sheet(isPresented: $writing) { EntryEditor(placeID: place.id) }
     }
 
     private func directions() {

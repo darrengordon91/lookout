@@ -18,12 +18,14 @@ final class World: ObservableObject {
     @Published private(set) var galleries: [String: [Photo]] = [:]
     @Published private(set) var loading = false
     private let file = URL.documentsDirectory.appending(path: "world.json")
-    private struct Saved: Codable { var entries: [String: Entry]; var galleries: [String: [Photo]] }
+    private struct Saved: Codable { var entries: [String: Entry]; var galleries: [String: [Photo]]; var articles: [String: [Page]]? }
+    @Published private(set) var articles: [String: [Page]] = [:]
 
     init() {
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             entries = saved.entries
             galleries = saved.galleries
+            articles = saved.articles ?? [:]
         }
         publishCastles()
     }
@@ -32,7 +34,7 @@ final class World: ObservableObject {
         guard !loading else { return }
         loading = true
         defer { loading = false }
-        let missing = (Region.assynt.compactMap(\.wiki).filter { $0 != "Ardvreck Castle" } + Castles.all.map(\.wiki)).filter { entries[$0] == nil }
+        let missing = (Region.assynt.compactMap(\.wiki).filter { $0 != "Ardvreck Castle" } + Finds.all.filter { $0.set != .rock }.map(\.look) + Castles.all.map(\.wiki)).filter { entries[$0] == nil }
         for start in stride(from: 0, to: missing.count, by: 20) {
             let batch = Array(missing[start..<min(start + 20, missing.count)])
             if let found = try? await Wiki.entries(for: batch) {
@@ -45,6 +47,7 @@ final class World: ObservableObject {
         let rough = entries.filter { (($0.value.latitude * 1000).rounded() / 1000 == $0.value.latitude) && (($0.value.longitude * 1000).rounded() / 1000 == $0.value.longitude) }
         print("ROUGH", rough.map { "\($0.key) \($0.value.latitude),\($0.value.longitude)" }.sorted().joined(separator: "; "))
         #endif
+        for find in Finds.all where find.set == .rock { await loadFind(find) }
         // Keep the first region ready for no signal
         for place in Region.assynt {
             await loadGallery(place)
@@ -58,6 +61,22 @@ final class World: ObservableObject {
             galleries[place.id] = found
             save()
         }
+    }
+
+    @MainActor func loadArticle(_ place: Place) async {
+        guard let wiki = place.wiki, articles[wiki] == nil else { return }
+        if let pages = try? await Wiki.article(wiki), !pages.isEmpty { articles[wiki] = pages; save() }
+    }
+
+    @MainActor func loadFind(_ find: Find) async {
+        guard find.set == .rock, galleries["find-" + find.id]?.isEmpty ?? true else { return }
+        for words in find.look.components(separatedBy: " | ") + [find.name] {
+            if let found = try? await Wiki.photos(searching: words), !found.isEmpty { galleries["find-" + find.id] = found; save(); return }
+        }
+    }
+
+    func photo(of find: Find) -> Photo? {
+        find.set == .rock ? galleries["find-" + find.id]?.first : entries[find.look]?.photo
     }
 
     func photos(for place: Place) -> [Photo] {
@@ -75,7 +94,7 @@ final class World: ObservableObject {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(Saved(entries: entries, galleries: galleries)) { try? data.write(to: file, options: .atomic) }
+        if let data = try? JSONEncoder().encode(Saved(entries: entries, galleries: galleries, articles: articles)) { try? data.write(to: file, options: .atomic) }
     }
 }
 
@@ -111,7 +130,7 @@ enum Wiki {
         parts.queryItems = (["action": "query", "format": "json", "formatversion": "2"].merging(items) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.2 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.4 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await URLSession.shared.data(for: request)
         return try JSONDecoder().decode(Reply.self, from: data)
     }
@@ -162,6 +181,32 @@ enum Wiki {
         }.compactMap(photo).prefix(8))
     }
 
+    static func photos(searching words: String) async throws -> [Photo] {
+        let reply = try await ask("commons.wikimedia.org", details.merging([
+            "generator": "search", "gsrsearch": words, "gsrlimit": "10", "gsrnamespace": "6"]) { $1 })
+        return (reply.query?.pages ?? []).sorted { ($0.index ?? 0) < ($1.index ?? 0) }.filter { $0.imageinfo?.first?.mime == "image/jpeg" }.compactMap(photo)
+    }
+
+    /// The article's own sections, the first paragraphs of each
+    static func article(_ title: String) async throws -> [Page] {
+        let reply = try await ask("en.wikipedia.org", ["prop": "extracts", "redirects": "1", "explaintext": "1", "exsectionformat": "wiki", "titles": title])
+        guard let text = reply.query?.pages?.first?.extract else { return [] }
+        let skip = ["see also", "references", "notes", "external links", "further reading", "bibliography", "sources", "footnotes", "gallery", "citations"]
+        var pages: [Page] = []
+        var heading = ""
+        var lines: [String] = []
+        func close() {
+            let body = lines.filter { $0.count > 60 }.prefix(2).joined(separator: "\n\n")
+            if !heading.isEmpty, !skip.contains(heading.lowercased()), !body.isEmpty { pages.append(Page(id: pages.count + 1, kind: .known, title: heading, text: body)) }
+            lines = []
+        }
+        for line in text.components(separatedBy: "\n") {
+            if line.hasPrefix("=="), line.hasSuffix("==") { close(); heading = line.trimmingCharacters(in: CharacterSet(charactersIn: "= ")) } else { lines.append(line) }
+        }
+        close()
+        return Array(pages.prefix(6))
+    }
+
     private static func photo(_ page: Reply.Page) -> Photo? {
         guard let info = page.imageinfo?.first, let url = info.thumburl, let link = info.descriptionurl,
               let licence = info.extmetadata?["LicenseShortName"]?.value, !licence.isEmpty else { return nil }
@@ -194,7 +239,7 @@ enum PhotoStore {
         let file = folder.appending(path: name)
         if let data = try? Data(contentsOf: file) { return data }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.2 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.4 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         guard let (data, reply) = try? await URLSession.shared.data(for: request), (reply as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         try? data.write(to: file)
         return data
@@ -206,7 +251,7 @@ struct PlacePhoto: View {
     @State private var image: UIImage?
 
     var body: some View {
-        Color.secondary.opacity(0.15)
+        Paper.mist
             .overlay {
                 if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
             }

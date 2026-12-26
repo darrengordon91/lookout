@@ -1,8 +1,8 @@
 import CoreLocation
 
-// Twelve more places in and around Assynt. Every fact comes from a source listed with it.
+// Fifteen more places in and around Assynt. Every fact comes from a source listed with it.
 enum Assynt {
-    static let more: [Place] = [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11]
+    static let more: [Place] = [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14]
 
     private static let p0 = Place(
         id: "Suilven", category: .hill, name: "Suilven", kind: "Mountain, 731 metres", symbol: "mountain.2",
@@ -12,13 +12,6 @@ enum Assynt {
             "The highest top is called Caisteal Liath.",
             "The usual walk starts near Glencanisp Lodge and is about 25 kilometres there and back."
         ],
-        lookFor: [
-            "The round end, from Lochinver",
-            "How the shape changes as you move",
-            "Red rock above and grey rock below",
-            "Where you would choose to walk up"
-        ],
-        care: "This is a long, serious mountain day with cliffs near the top. Looking at it from the road counts too.",
         model: nil,
         sources: [
             Source(title: "Wikipedia: Suilven", url: "https://en.wikipedia.org/wiki/Suilven")
@@ -32,13 +25,6 @@ enum Assynt {
             "The three main tops are Sàil Gharbh, Sàil Ghorm and Spidean Còinich.",
             "The John Muir Trust has looked after it since 2005."
         ],
-        lookFor: [
-            "Three separate tops",
-            "Pale rock on the highest parts",
-            "Trees hiding in the gullies",
-            "Whether it looks like a bucket to you"
-        ],
-        care: "A big hill day with steep ground. Check the weather first and tell someone where you are going.",
         model: nil,
         sources: [
             Source(title: "Wikipedia: Quinag", url: "https://en.wikipedia.org/wiki/Quinag")
@@ -52,12 +38,6 @@ enum Assynt {
             "A path from the car park at Loch Lurgainn goes right round it, about three kilometres.",
             "The true top is at the western end and needs hard scrambling."
         ],
-        lookFor: [
-            "Faces and animals in the rocks on top",
-            "Smooth slopes below and jagged rock above",
-            "The path climbing up from the loch"
-        ],
-        care: "The path round is steep. The rocks along the top are for experienced scramblers.",
         model: nil,
         sources: [
             Source(title: "Wikipedia: Stac Pollaidh", url: "https://en.wikipedia.org/wiki/Stac_Pollaidh")
@@ -71,12 +51,6 @@ enum Assynt {
             "Six airmen who died here in 1941 are buried on the mountain.",
             "They are also remembered at the old churchyard in Inchnadamph."
         ],
-        lookFor: [
-            "Conival, standing in front",
-            "Pale, broken stone on the high ground",
-            "The memorial at Inchnadamph churchyard"
-        ],
-        care: "A remote and serious mountain. The crash site is a war grave. If you ever go there, leave everything as it is.",
         model: nil,
         sources: [
             Source(title: "GOV.UK: memorial for a remote war grave", url: "https://www.gov.uk/government/news/new-granite-memorial-for-uks-remotest-war-grave"),
@@ -92,13 +66,6 @@ enum Assynt {
             "More than a thousand pieces of reindeer antler have been found here.",
             "The walk starts from a car park on the A837, south of Inchnadamph."
         ],
-        lookFor: [
-            "The dark mouths of the caves, high on the crag",
-            "Pale limestone, different from the rock by the sea",
-            "Where the stream goes",
-            "Somewhere a bear might have slept"
-        ],
-        care: "The last part is steep and can be slippery. Do not dig, and leave anything you find where it is.",
         model: nil,
         sources: [
             Source(title: "Highland HER: MHG11410", url: "https://her.highland.gov.uk/Monument/MHG11410"),
@@ -116,13 +83,6 @@ enum Assynt {
             "Trails start at the Rock Room. The Thrust Trail takes about 30 minutes.",
             "There are sculptures of the two geologists, Peach and Horne."
         ],
-        lookFor: [
-            "The line where two different rocks meet",
-            "A place to put one hand on each",
-            "The two geologists",
-            "The view to the mountains"
-        ],
-        care: "The higher trails are steep, with drops. Keep children close.",
         model: nil,
         sources: [
             Source(title: "NatureScot: Knockan Crag", url: "https://www.nature.scot/visit-knockan-crag-nnr-tadhail-creag-chnocain-tearmann-nadair-naiseanta"),
@@ -139,13 +99,6 @@ enum Assynt {
             "It is Torridonian sandstone, the same kind of red rock as Suilven.",
             "You can walk to see it from Stoer Head Lighthouse."
         ],
-        lookFor: [
-            "A face, or a figure, in the rock",
-            "Birds nesting on the ledges",
-            "The gap between the tower and the cliff",
-            "Layers in the rock"
-        ],
-        care: "There are high cliffs with no barriers. Stay well back, hold hands, and do not go in strong wind.",
         model: nil,
         sources: [
             Source(title: "Wikipedia: Old Man of Stoer", url: "https://en.wikipedia.org/wiki/Old_Man_of_Stoer"),
@@ -161,13 +114,6 @@ enum Assynt {
             "It is described as having 14 bedrooms, and fireplaces to go with them.",
             "Historic Assynt finished making the ruin safe in 2004."
         ],
-        lookFor: [
-            "How many windows you can count",
-            "Where the fireplaces were",
-            "Ardvreck Castle along the shore",
-            "Two pointed gables, side by side"
-        ],
-        care: "Look from outside and keep off the walls.",
         model: nil,
         sources: [
             Source(title: "Historic Environment Scotland: SM6533", url: "https://portal.historicenvironment.scot/designation/SM6533"),
@@ -183,12 +129,6 @@ enum Assynt {
             "It covers about 21,300 acres.",
             "It is now called the North Assynt Estate."
         ],
-        lookFor: [
-            "Small fields near the houses, and open hill beyond",
-            "Sheep on the road",
-            "The names of the townships as you pass"
-        ],
-        care: "People live and work here. Close gates, and keep dogs on a lead near animals.",
         model: nil,
         sources: [
             Source(title: "Open University: Assynt Crofters' Trust", url: "https://www.open.edu/openlearn/mod/oucontent/view.php?id=72116&section=6.4"),
@@ -205,13 +145,6 @@ enum Assynt {
             "In 2020 it was the fourth largest port in Scotland for whitefish.",
             "Boats from Spain and France land fish here."
         ],
-        lookFor: [
-            "Suilven, from the shore road",
-            "Names and home ports painted on the boats",
-            "Ropes, creels and nets",
-            "Where the River Inver meets the sea"
-        ],
-        care: "It is a working harbour. Stay back from the edge, the ropes and the forklifts.",
         model: nil,
         sources: [
             Source(title: "Wikipedia: Lochinver", url: "https://en.wikipedia.org/wiki/Lochinver")
@@ -225,12 +158,6 @@ enum Assynt {
             "Its fall is 200 metres.",
             "You can see it from a boat from Kylesku in good weather, or by a long, boggy walk."
         ],
-        lookFor: [
-            "The white line of water from far away",
-            "How many steps the water falls in",
-            "How the wind moves the water"
-        ],
-        care: "The top is a sheer drop. The boat is the gentler way to see it. Check that it is running first.",
         model: nil,
         sources: [
             Source(title: "Wikipedia: Eas a' Chual Aluinn", url: "https://en.wikipedia.org/wiki/Eas_a%27_Chual_Aluinn")
@@ -244,13 +171,6 @@ enum Assynt {
             "The bridge is 276 metres long. It opened in 1984 and replaced a ferry.",
             "A stone cairn at the north end remembers the submarine crews."
         ],
-        lookFor: [
-            "The curve of the bridge",
-            "The cairn and the picture on its plaque",
-            "Quinag, from the far side",
-            "How deep the water looks"
-        ],
-        care: "Use the car park, and take care crossing the road.",
         model: nil,
         sources: [
             Source(title: "Submarine Family: Operation Source board", url: "https://submarinefamily.uk/wp-content/uploads/Operation-Source-Information-Board_V6_LR.pdf"),
@@ -258,4 +178,28 @@ enum Assynt {
             Source(title: "Northern Times: memorial plaque", url: "https://northern-times.co.uk/news/x-craft-memorial-plaque-at-kylesku-bridge-refurbished-in-tim-360745"),
             Source(title: "Wikipedia: Kylesku Bridge", url: "https://en.wikipedia.org/wiki/Kylesku_Bridge")
         ], wiki: "Kylesku Bridge", photoRadius: 400, story: Stories.kylesku, reach: nil)
+
+    private static let p12 = Place(
+        id: "Canisp", category: .hill, name: "Canisp", kind: "Mountain, 847 metres", symbol: "mountain.2",
+        latitude: 58.12064, longitude: -5.05264, gridRef: "",
+        intro: "Suilven's bigger, quieter neighbour. Fewer people climb it, and the reward is one of the finest views in Scotland.",
+        facts: [],
+        model: nil,
+        sources: [Source(title: "Wikipedia: Canisp", url: "https://en.wikipedia.org/wiki/Canisp"), Source(title: "Scottish Geology Trust: Knockan viewpoint", url: "https://geoguide.scottishgeologytrust.org/page/4246")], wiki: "Canisp", photoRadius: 700, story: Stories.canisp)
+
+    private static let p13 = Place(
+        id: "Conival", category: .hill, name: "Conival", kind: "Mountain, 987 metres", symbol: "mountain.2",
+        latitude: 58.13536, longitude: -4.88398, gridRef: "",
+        intro: "One of only two Munros in Assynt. A steep wall of pale, broken rock above Inchnadamph, joined by a high ridge to Ben More Assynt.",
+        facts: [],
+        model: nil,
+        sources: [Source(title: "Wikipedia: Conival", url: "https://en.wikipedia.org/wiki/Conival")], wiki: "Conival", photoRadius: 700, story: Stories.conival)
+
+    private static let p14 = Place(
+        id: "Cùl Mòr", category: .hill, name: "Cùl Mòr", kind: "Mountain, 849 metres", symbol: "mountain.2",
+        latitude: 58.05798, longitude: -5.1168, gridRef: "",
+        intro: "A mountain with two tops, south of Suilven. It is taller than its famous neighbours, so you look down on them.",
+        facts: [],
+        model: nil,
+        sources: [Source(title: "Wikipedia: Cùl Mòr", url: "https://en.wikipedia.org/wiki/C%C3%B9l_M%C3%B2r")], wiki: "Cùl Mòr", photoRadius: 700, story: Stories.culmor)
 }

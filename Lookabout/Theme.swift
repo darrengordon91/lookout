@@ -1,0 +1,89 @@
+import SwiftUI
+
+/// Black, white and one grey. Photos and the land bring the colour.
+enum Paper {
+    static let mist = Color(white: 0.955)
+    static let line = Color(white: 0.88)
+    static let quiet = Color(white: 0.42)
+}
+
+struct SolidButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(.black, in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+struct QuietButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(.black)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(.white, in: Capsule())
+            .overlay(Capsule().stroke(.black, lineWidth: 1.5))
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+struct RoundButton: View {
+    let symbol: String
+    let label: String
+    var on = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(on ? .white : .black)
+                .frame(width: 48, height: 48)
+                .background(on ? .black : .white, in: Circle())
+                .shadow(color: .black.opacity(0.14), radius: 8, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct Heading: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.system(size: 28, weight: .bold)).accessibilityAddTraits(.isHeader) }
+}
+
+struct ProgressLine: View {
+    let done: Int
+    let total: Int
+    var body: some View {
+        GeometryReader { box in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Paper.line)
+                Capsule().fill(.black).frame(width: box.size.width * CGFloat(done) / CGFloat(max(total, 1)))
+            }
+        }
+        .frame(height: 4)
+        .accessibilityElement().accessibilityLabel("\(done) of \(total)")
+    }
+}
+
+/// A mountain seen from the side. Every outline is drawn to the same scale.
+struct Outline: Shape {
+    let hill: Hill
+    var fills = false
+
+    func path(in rect: CGRect) -> Path {
+        let scale = fills ? rect.width / (hill.outlineWidth * 1.4) : rect.width / Hills.widest
+        let width = hill.outlineWidth * scale
+        let left = rect.midX - width / 2
+        let rise = 1.7 * scale
+        var path = Path()
+        // the slopes run on down to the ground on both sides
+        path.move(to: CGPoint(x: left - width * 0.2, y: rect.maxY))
+        for (index, height) in hill.outline.enumerated() {
+            path.addLine(to: CGPoint(x: left + width * Double(index) / Double(hill.outline.count - 1), y: rect.maxY - Double(height) * rise))
+        }
+        path.addLine(to: CGPoint(x: left + width * 1.2, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}

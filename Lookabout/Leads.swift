@@ -28,6 +28,9 @@ enum Leads {
         "crofters": [Lead(to: "bothy", why: "The ones who left"), Lead(to: "lochinver", why: "The village next door")],
         "lochinver": [Lead(to: "whiteshore", why: "About a mile on foot, through the woods"), Lead(to: "Suilven", why: "You cannot miss it")],
         "eas": [Lead(to: "kylesku", why: "Where the boat leaves from"), Lead(to: "Quinag", why: "The mountain in between")],
-        "kylesku": [Lead(to: "eas", why: "By boat, to the tallest waterfall"), Lead(to: "Ben More Assynt", why: "Six more men to remember")]
+        "kylesku": [Lead(to: "eas", why: "By boat, to the tallest waterfall"), Lead(to: "Ben More Assynt", why: "Six more men to remember")],
+        "Canisp": [Lead(to: "Suilven", why: "The famous one next door"), Lead(to: "knockan", why: "Why there is white rock on top")],
+        "Conival": [Lead(to: "Ben More Assynt", why: "Along the ridge, to the highest top of all"), Lead(to: "bonecaves", why: "More caves, and who lived in them")],
+        "Cùl Mòr": [Lead(to: "knockan", why: "Where the walk begins"), Lead(to: "Stac Pollaidh", why: "Small, spiky and close by")]
     ]
 }

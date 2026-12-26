@@ -1,7 +1,7 @@
 import Foundation
 
-struct Page: Hashable, Identifiable {
-    enum Kind: String { case known = "What we know", legend = "A legend", argued = "People disagree" }
+struct Page: Codable, Hashable, Identifiable {
+    enum Kind: String, Codable { case known = "What we know", legend = "A legend", argued = "People disagree" }
     let id: Int
     let kind: Kind
     let title: String
