@@ -5,6 +5,9 @@ import SwiftUI
 /// Times are our own rough guess for a family. Distances come from the walk guides listed on the places.
 enum Outings {
     static let all: [Adventure] = [
+        make("trip-road", "Stop the car", "The road", "Lochinver to the Forth, with fourteen reasons to get out.",
+             "A long drive is only boring if you don't stop. Every one of these is close to the road. Do three. Do them backwards. Somebody in the back gets to choose.",
+             "road.lanes", "carrbridge", Trip(stops: ["knockan", "ullapool", "corrieshalloch", "rogie", "clootie", "riverness", "clava", "carrbridge", "ruthven", "bruar", "leap", "fishladder", "birnamoak", "forthbridge"], time: "All day", far: "By car", bring: "Snacks")),
         make("trip-merlin", "Find Merlin", "Merlin", "A wizard's window, a witch's scratches and a grave by the river.",
              "Most people think Merlin belongs to King Arthur. Round here they tell it differently. Follow him up the Tweed, from a church window to the place where the story ends.",
              "sparkles", "stobo", Trip(stops: ["stobo", "altarstone", "tinnis", "merlin"], time: "Half a day", far: "By car", bring: "Wellies")),
@@ -90,16 +93,18 @@ struct OutingsRow: View {
     var far = false
     let open: (Adventure) -> Void
     @EnvironmentObject private var journey: Journey
-    @EnvironmentObject private var location: LocationModel
+    @EnvironmentObject private var around: Around
 
     private func isDone(_ item: Adventure) -> Bool { let list = item.places; return !list.isEmpty && list.allSatisfy { journey.visited[$0.id] != nil } }
 
     /// The one you are on, then what is near, with the ones you have done at the end
     private var sorted: [(item: Adventure, far: Double)] {
-        let here = location.location ?? CLLocation(latitude: 55.651, longitude: -3.19)
+        let here = around.spot.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
         let all = Outings.all.map { (item: $0, done: isDone($0), far: $0.metres(from: here) ?? 0) }
         return all.sorted { a, b in
-            if (a.item.id == journey.adventure) != (b.item.id == journey.adventure) { return a.item.id == journey.adventure }
+            // One you started in another part of the country can wait there
+            let mine = (a.item.id == journey.adventure && a.far < 60_000, b.item.id == journey.adventure && b.far < 60_000)
+            if mine.0 != mine.1 { return mine.0 }
             if a.done != b.done { return !a.done }
             return a.far < b.far
         }.map { ($0.item, $0.far) }
@@ -108,10 +113,12 @@ struct OutingsRow: View {
     var body: some View {
         let list = sorted
         VStack(alignment: .leading, spacing: 14) {
-            if !far, let first = list.first { Button { open(first.item) } label: { card(first.item, big: true) }.buttonStyle(.plain) }
-            let rest = list.dropFirst()
-            if !far { row(nil, rest.filter { $0.far < 25_000 }.map(\.item)) }
-            if far { row("A bit further", rest.filter { $0.far >= 25_000 && $0.far < 110_000 }.map(\.item))
+            // Only a day out that starts near here gets to be the big one
+            let first = list.first.flatMap { $0.far < 30_000 || ($0.item.id == journey.adventure && $0.far < 60_000) ? $0.item : nil }
+            let rest = list.filter { $0.item.id != first?.id }
+            if !far, let first { Button { open(first) } label: { card(first, big: true) }.buttonStyle(.plain) }
+            if !far { row(nil, rest.filter { $0.far < 30_000 }.map(\.item)) }
+            if far { row("Days out, a bit further", rest.filter { $0.far >= 30_000 && $0.far < 110_000 }.map(\.item))
             row("For another trip", rest.filter { $0.far >= 110_000 }.map(\.item)) }
         }
     }
@@ -129,7 +136,7 @@ struct OutingsRow: View {
     }
 
     private func card(_ item: Adventure, big: Bool) -> some View {
-        let far = item.metres(from: location.location).map { $0 < 1000 ? "Right here" : "\(Int(($0 / 1000).rounded())) km away" }
+        let far = item.metres(from: around.spot.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }).map { item.id == "trip-road" && $0 < 30_000 ? "join it anywhere" : $0 < 1000 ? "Right here" : "\(Int(($0 / 1000).rounded())) km away" }
         return AdventureCover(adventure: item).frame(height: big ? 430 : 250)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: UnitPoint(x: 0.5, y: big ? 0.3 : 0.2), endPoint: .bottom) }
             .overlay(alignment: .topLeading) {

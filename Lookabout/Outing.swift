@@ -50,7 +50,7 @@ struct PartyRow: View {
 /// Look anywhere up before you go, even if it is still in the mist.
 struct SearchScreen: View {
     let pick: (Place) -> Void
-    let town: (CLLocationCoordinate2D) -> Void
+    let town: (String, CLLocationCoordinate2D) -> Void
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var world: World
     @EnvironmentObject private var location: LocationModel
@@ -73,7 +73,7 @@ struct SearchScreen: View {
             HStack(spacing: 10) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Paper.quiet)
-                    TextField("Castle, beach, town", text: $words).focused($typing).submitLabel(.search).autocorrectionDisabled()
+                    TextField("Town, castle, beach", text: $words).focused($typing).submitLabel(.search).autocorrectionDisabled()
                     if !words.isEmpty { Button { words = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Paper.quiet) }.accessibilityLabel("Clear") }
                 }
                 .font(.title3).padding(.horizontal, 16).frame(minHeight: 52).background(Paper.mist, in: Capsule())
@@ -85,7 +85,7 @@ struct SearchScreen: View {
                     if words.count < 2 {
                         let saved = journey.saved.compactMap { id in Region.places.first { $0.id == id } }
                         if saved.isEmpty {
-                            Text("Find somewhere you'd like to go and save it. It will show on your map, even in the mist.").font(.title3).foregroundStyle(Paper.quiet).padding(.vertical, 10)
+                            Text("Type any town in Scotland to see what's round it. Or find a place and save it for later.").font(.title3).foregroundStyle(Paper.quiet).padding(.vertical, 10)
                         } else {
                             Heading("Saved").padding(.vertical, 8)
                             ForEach(saved) { row($0) }
@@ -96,12 +96,12 @@ struct SearchScreen: View {
                         }
                     } else {
                         ForEach(towns, id: \.self) { item in
-                            Button { town(item.placemark.coordinate); dismiss() } label: {
+                            Button { town(item.name ?? item.placemark.locality ?? "Here", item.placemark.coordinate); dismiss() } label: {
                                 HStack(spacing: 14) {
-                                    Image(systemName: "map").font(.title3).frame(width: 60, height: 60).background(Paper.mist, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    Image(systemName: "signpost.right").font(.title3).frame(width: 60, height: 60).background(Paper.gorse, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.name ?? "Here").font(.headline)
-                                        Text("Move the map here").font(.subheadline).foregroundStyle(Paper.quiet)
+                                        Text("See what's round here").font(.subheadline).foregroundStyle(Paper.quiet)
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -154,7 +154,7 @@ struct SearchScreen: View {
         request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 57.2, longitude: -4.4), span: MKCoordinateSpan(latitudeDelta: 6, longitudeDelta: 7))
         request.resultTypes = .address
         guard let reply = try? await MKLocalSearch(request: request).start(), !Task.isCancelled else { return }
-        towns = Array(reply.mapItems.filter { Region.inScotland($0.placemark.coordinate) }.prefix(2))
+        towns = Array(reply.mapItems.filter { Region.inScotland($0.placemark.coordinate) }.prefix(3))
     }
 }
 
@@ -205,6 +205,7 @@ struct SpotScreen: View {
 
 /// What comes first on the Adventures page, depending on who is out.
 struct TodayRow: View {
+    @EnvironmentObject private var around: Around
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var location: LocationModel
     @EnvironmentObject private var world: World
@@ -225,10 +226,7 @@ struct TodayRow: View {
     }
 
     /// Nobody finds a seal in the hills
-    private var inland: Bool {
-        guard let here = location.location else { return true }
-        return here.distance(from: CLLocation(latitude: 55.65, longitude: -3.0)) < 60_000
-    }
+    private var inland: Bool { !around.coastal }
 
     /// The same three all day, and different ones tomorrow
     private var three: [Find] {
@@ -242,8 +240,8 @@ struct TodayRow: View {
     /// The nearest place that would clear a lot of map
     private var beacon: Place? {
         let left = Region.places.filter { $0.sight >= 5000 && journey.visited[$0.id] == nil }
-        guard let here = location.location else { return left.first }
-        return left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) }
+        guard let spot = around.spot else { return left.first }
+        return left.min { spot.metres(to: $0.coordinate) < spot.metres(to: $1.coordinate) }
     }
 
     private func beaconCard(_ place: Place) -> some View {

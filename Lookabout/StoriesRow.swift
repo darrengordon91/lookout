@@ -4,6 +4,22 @@ import SwiftUI
 /// The best stories round here, to read by yourself or show somebody else.
 enum Hooks {
     /// One line each, in the order they are worth telling
+    static let all = assynt + road + tweed
+    static let road: [(String, String)] = [
+        ("riverness", "The oldest story about the monster isn't about the loch."),
+        ("clava", "For a few days each winter, the sunset points straight at these stones."),
+        ("clootie", "Thousands of rags on the trees. Don't touch a single one."),
+        ("carrbridge", "They built it to carry the dead across a river."),
+        ("leap", "Soldiers behind him, a river in front. He jumped."),
+        ("ruthven", "Twelve men, two hundred at the gate, and one sergeant who said no."),
+        ("bruar", "The river wrote a letter, and the duke planted fifteen million trees."),
+        ("ullapool", "One summer a ship left this loch and didn't bring anyone back."),
+        ("forthbridge", "Rowing boats waited underneath, in case anybody fell."),
+        ("corrieshalloch", "The ground opens, sixty metres down."),
+        ("birnamoak", "The wood that went to war."),
+        ("fishladder", "Somebody had to build the salmon some stairs."),
+        ("rogie", "The way home is up a waterfall.")
+    ]
     static let assynt: [(String, String)] = [
         ("calda", "The castle was too grim for her, so he built a mansion. It lasted eleven years."),
         ("kylesku", "In 1943 there was a secret in this loch, and it was sixteen metres long."),
@@ -32,23 +48,24 @@ enum Hooks {
 
 struct StoriesRow: View {
     @EnvironmentObject private var world: World
-    @EnvironmentObject private var location: LocationModel
+    @EnvironmentObject private var around: Around
     @State private var open: Place?
     @State private var after: Place?
 
-    private var north: Bool {
-        guard let here = location.location else { return true }
-        return here.distance(from: CLLocation(latitude: 58.15, longitude: -5.2)) < here.distance(from: CLLocation(latitude: 55.65, longitude: -3.2))
+    /// The nearest ten. Without a place to start from, a few from everywhere.
+    private var list: [(place: Place, line: String, far: Double?)] {
+        let all = Hooks.all.compactMap { id, line in Region.local.first { $0.id == id }.map { (place: $0, line: line, far: around.spot?.metres(to: $0.coordinate)) } }
+        guard around.spot != nil else { return ["calda", "riverness", "merlin", "clava", "kylesku", "carrbridge", "rhymer", "bonecaves", "leap", "polishmap"].compactMap { id in all.first { $0.place.id == id } } }
+        return Array(all.sorted { ($0.far ?? 0) < ($1.far ?? 0) }.prefix(10))
     }
 
     var body: some View {
+        let list = list
         VStack(alignment: .leading, spacing: 14) {
-            Heading(north ? "Stories from Assynt" : "Stories from the Borders")
+            Heading((list.first?.far ?? .infinity) < 25_000 ? "Stories from round here" : around.spot == nil ? "Stories" : "The nearest stories")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(north ? Hooks.assynt : Hooks.tweed, id: \.0) { id, line in
-                        if let place = Region.local.first(where: { $0.id == id }) { Button { open = place } label: { card(place, line) }.buttonStyle(.plain) }
-                    }
+                    ForEach(list, id: \.place.id) { item in Button { open = item.place } label: { card(item.place, item.line, item.far) }.buttonStyle(.plain) }
                 }
             }
             .scrollClipDisabled()
@@ -56,7 +73,7 @@ struct StoriesRow: View {
         .fullScreenCover(item: $open, onDismiss: { if let next = after { after = nil; open = next } }) { place in TellScreen(place: place, pages: place.story) { after = $0 } }
     }
 
-    private func card(_ place: Place, _ line: String) -> some View {
+    private func card(_ place: Place, _ line: String, _ far: Double?) -> some View {
         Group { if let photo = world.photos(for: place).first { PlacePhoto(url: photo.url) } else { FromAbove(place: place) } }
             .frame(width: 262, height: 340)
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: UnitPoint(x: 0.5, y: 0.15), endPoint: .bottom) }
@@ -66,11 +83,12 @@ struct StoriesRow: View {
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(line).font(.scaled(23, .bold)).lineLimit(5).minimumScaleFactor(0.8)
-                    Text(place.name).font(.subheadline.weight(.semibold)).opacity(0.85)
+                    Text([place.name, far.flatMap { $0 < 1000 ? nil : "\(Int(($0 / 1000).rounded())) km" }].compactMap { $0 }.joined(separator: ", ")).font(.subheadline.weight(.semibold)).opacity(0.85)
                 }
                 .multilineTextAlignment(.leading).foregroundStyle(.white).padding(18)
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).contentShape(Rectangle())
+            .task { if world.photos(for: place).isEmpty { await world.loadGallery(place) } }
     }
 }
 

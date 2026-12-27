@@ -90,7 +90,13 @@ struct Peak: Identifiable, Hashable {
 enum Region {
     /// Filled in once their positions have been looked up.
     static var castles: [Place] = []
-    static var places: [Place] { local + castles.filter { $0.wiki != "Ardvreck Castle" } + wider + beaches }
+    /// Everything on the map
+    static var places: [Place] { known + nearby }
+    /// Everything we picked, which is what counts in the collection
+    static var known: [Place] { local + castles.filter { $0.wiki != "Ardvreck Castle" } + wider + beaches }
+    /// Looked up as you go, from Wikipedia
+    static var nearby: [Place] = []
+    static let localIDs = Set(local.map(\.id))
     /// Bird places and gardens, once looked up
     static var wider: [Place] = []
     /// Beaches seen so far, and any you saved or stood on
@@ -98,7 +104,7 @@ enum Region {
 
     static let assynt: [Place] = first + Assynt.more
     /// Everywhere we have written up ourselves
-    static let local: [Place] = assynt + tweed + borders
+    static let local: [Place] = assynt + road + tweed + borders
 
     private static let first: [Place] = [
         Place(

@@ -29,7 +29,7 @@ enum Wider {
         Listed("Royal Botanic Garden Edinburgh", .flower), Listed("Dawyck Botanic Garden", .flower), Listed("Benmore Botanic Garden", .flower), Listed("Logan Botanic Garden", .flower),
         Listed("Inverewe Garden", .flower), Listed("Crarae Garden", .flower), Listed("Arduaine Garden", .flower), Listed("Branklyn Garden", .flower), Listed("Pitmedden Garden", .flower),
         Listed("Glasgow Botanic Gardens", .flower), Listed("St Andrews Botanic Garden", .flower), Listed("Cruickshank Botanic Garden", .flower), Listed("Little Sparta", .flower),
-        Listed("Greenbank Garden", .flower), Listed("Geilston Garden", .flower), Listed("Ben Lawers", .flower), Listed("Keen of Hamar", .flower), Listed("Corrieshalloch Gorge", .flower), Listed("Beinn Eighe", .flower)
+        Listed("Greenbank Garden", .flower), Listed("Geilston Garden", .flower), Listed("Ben Lawers", .flower), Listed("Keen of Hamar", .flower), Listed("Beinn Eighe", .flower)
     ]
 }
 

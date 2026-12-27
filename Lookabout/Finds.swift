@@ -154,7 +154,25 @@ enum Finds {
              look: "Cheese Well Minch Moor | Cheese Well Traquair", places: ["cheesewell"]),
         Find(id: "heathercircles", set: .secret, name: "Circles in the heather", note: "On the way up Minch Moor",
              text: "Find the sculpture called Point of Resolution, then look through it at the circles on the hillside.",
-             look: "Point of Resolution Minch Moor | Resolution Point heather", places: ["cheesewell"])
+             look: "Point of Resolution Minch Moor | Resolution Point heather", places: ["cheesewell"]),
+        Find(id: "cups", set: .secret, name: "Little stone cups", note: "At Clava Cairns",
+             text: "Small round hollows, cut into the stones by hand. Low winter sun shows them best.",
+             look: "Clava cairn cup marks | Clava cup marked stone", places: ["clava"]),
+        Find(id: "oldestrag", set: .secret, name: "The oldest rag", note: "At the Clootie Well",
+             text: "Look for one so green that it's turning into the tree. Look, but don't touch.",
+             look: "Clootie Well Munlochy | Munlochy Clootie Well", places: ["clootie"]),
+        Find(id: "thinnest", set: .secret, name: "The thinnest bit", note: "The Coffin Bridge",
+             text: "Find where the arch is thinnest, right at the top. It has held for more than three hundred years.",
+             look: "Carrbridge Packhorse Bridge | Carrbridge old bridge", places: ["carrbridge"]),
+        Find(id: "rockarch", set: .secret, name: "The arch nobody built", note: "Falls of Bruar",
+             text: "By the lower bridge the river has cut its own arch through the rock.",
+             look: "Falls of Bruar natural arch | Falls of Bruar", places: ["bruar"]),
+        Find(id: "treeprops", set: .secret, name: "A tree on crutches", note: "The Birnam Oak",
+             text: "Count the wooden props holding up its branches.",
+             look: "Birnam Oak", places: ["birnamoak"]),
+        Find(id: "redtrain", set: .secret, name: "A train in the red", note: "The Forth Bridge",
+             text: "Wait for one to cross. That's when you see how big the bridge is.",
+             look: "Forth Bridge train crossing | Forth Bridge train", places: ["forthbridge"])
     ]
 
     private static let rocks: [Find] = [

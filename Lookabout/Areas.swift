@@ -22,7 +22,7 @@ struct Area: Identifiable, Decodable {
 
     var places: [Place] {
         level == 1 ? Region.local.filter { Within.area[$0.id] == id }
-                   : Region.places.filter { $0.kind.hasSuffix(id) || (id == "Highlands" && $0.id == "ardvreck") }
+                   : Region.known.filter { $0.kind.hasSuffix(id) || (id == "Highlands" && $0.id == "ardvreck") }
     }
 
     /// The one-of-a-kind finds in this part

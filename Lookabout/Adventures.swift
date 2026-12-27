@@ -25,11 +25,11 @@ struct Adventure: Identifiable, Hashable {
     var places: [Place] {
         if let trip { return trip.stops.compactMap { stop in Region.places.first { $0.id == stop } } }
         return switch id {
-        case "castles": Region.places.filter { $0.category == .castle }
+        case "castles": Region.known.filter { $0.category == .castle }
         case "mountains": Region.assynt.filter { $0.category == .hill }.sorted { (Hills.find($0.id)?.height ?? 0) > (Hills.find($1.id)?.height ?? 0) }
-        case "shore": stops + Region.places.filter { $0.category == .beach }
-        case "birds": stops + Region.places.filter { $0.category == .bird }
-        case "flowers": stops + Region.places.filter { $0.category == .flower }
+        case "shore": stops + Region.known.filter { $0.category == .beach }
+        case "birds": stops + Region.known.filter { $0.category == .bird }
+        case "flowers": stops + Region.known.filter { $0.category == .flower }
         default: stops
         }
     }
@@ -53,7 +53,7 @@ enum Adventures {
                   intro: "Move the map along any coast and its beaches appear. Nine small things to find on the sand.",
                   symbol: "beach.umbrella", cover: "hermit", sets: [.shore]),
         Adventure(id: "birds", title: "Birds", short: "Birds", line: "Sit still and let them come to you.",
-                  intro: "Cliffs, islands and marshes where there is nearly always something to see. The photos stay black and white until you get your own.",
+                  intro: "Cliffs, islands and marshes where there is nearly always something to see. Get your own photo and it goes in your collection.",
                   symbol: "bird", cover: "find-puffin", sets: [.bird]),
         Adventure(id: "flowers", title: "Flowers and gardens", short: "Flowers", line: "There is something out in every month.",
                   intro: "Gardens, gorges and hillsides. Each flower tells you when to look.",
@@ -76,9 +76,9 @@ enum Adventures {
         "shore": ["hermit", "split", "broch", "whiteshore"],
         "birds": ["stoer", "oldman"],
         "flowers": ["bonecaves", "Quinag"],
-        "past": ["ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver", "merlin", "crosskirk", "lynefort", "stobo", "tunnel", "polishmap", "cheesewell", "rhymer", "melrose", "wallace", "beargates", "manorkirk", "leaderfoot"],
+        "past": ["ullapool", "clootie", "riverness", "clava", "carrbridge", "ruthven", "fishladder", "forthbridge", "ardvreck", "calda", "broch", "bothy", "crofters", "kylesku", "hermit", "lochinver", "merlin", "crosskirk", "lynefort", "stobo", "tunnel", "polishmap", "cheesewell", "rhymer", "melrose", "wallace", "beargates", "manorkirk", "leaderfoot"],
         "wild": ["whiteshore", "bonecaves", "stoer", "Quinag", "lochinver", "crofters", "kylesku", "greymare", "cheesewell"],
-        "woods": ["whiteshore", "wallace", "cheesewell"],
+        "woods": ["birnamoak", "bruar", "leap", "rogie", "whiteshore", "wallace", "cheesewell"],
         "rocks": ["siccar", "split", "knockan", "bonecaves", "ardvreck", "hermit", "oldman", "whiteshore"]
     ]
 }
@@ -94,12 +94,16 @@ extension World {
 struct AdventuresScreen: View {
     @EnvironmentObject private var world: World
     @EnvironmentObject private var journey: Journey
+    @EnvironmentObject private var around: Around
     @State private var open: Adventure?
+    @State private var place: Place?
+    @State private var searching = false
+    @State private var chosen: Place?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Where to today?").font(.scaled(40, .bold)).padding(.horizontal, 4).padding(.top, 16)
+                SpotHeader { searching = true }.padding(.horizontal, 4).padding(.top, 16)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Party.allCases) { party in
@@ -114,7 +118,9 @@ struct AdventuresScreen: View {
                     .padding(.horizontal, 4)
                 }
                 .scrollClipDisabled()
+                if around.travelling != nil, around.spot?.here == true { AroundRow { place = $0 }.padding(.horizontal, 4).padding(.vertical, 8) }
                 OutingsRow { open = $0 }
+                if around.travelling == nil || around.spot?.here != true { AroundRow { place = $0 }.padding(.horizontal, 4).padding(.top, 14) }
                 StoriesRow().padding(.horizontal, 4).padding(.top, 18)
                 OutingsRow(far: true) { open = $0 }
                 TodayRow().padding(.horizontal, 4).padding(.vertical, 18)
@@ -127,6 +133,8 @@ struct AdventuresScreen: View {
         }
         .background(.white)
         .fullScreenCover(item: $open) { AdventurePage(adventure: $0) }
+        .fullScreenCover(item: $place) { PlacePages(place: $0) }
+        .sheet(isPresented: $searching, onDismiss: { if let next = chosen { chosen = nil; place = next } }) { SearchScreen(pick: { chosen = $0 }) { name, c in withAnimation(.snappy) { around.look(at: name, c) } } }
     }
 
     private func card(_ item: Adventure, big: Bool) -> some View {
@@ -167,14 +175,15 @@ struct AdventurePage: View {
     @EnvironmentObject private var world: World
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var location: LocationModel
+    @EnvironmentObject private var around: Around
     @Environment(\.dismiss) private var dismiss
     @State private var open: Place?
     @State private var flying = false
     @State private var landed: Place?
 
     private var stops: [Place] {
-        guard adventure.id != "mountains", adventure.trip == nil, let here = location.location else { return adventure.places }
-        func far(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.latitude, longitude: p.longitude)) }
+        guard adventure.id != "mountains", adventure.trip == nil, let spot = around.spot else { return adventure.places }
+        func far(_ p: Place) -> Double { spot.metres(to: p.coordinate) }
         return adventure.places.sorted { far($0) < far($1) }
     }
 

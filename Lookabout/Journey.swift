@@ -77,6 +77,8 @@ final class Journey: ObservableObject {
     @Published var welcomed: Bool { didSet { UserDefaults.standard.set(welcomed, forKey: "welcomed") } }
     @Published var misty: Bool { didSet { UserDefaults.standard.set(!misty, forKey: "noMist") } }
     @Published var arrived: Place?
+    /// A town, or round about you, that somebody asked to see on the map
+    @Published var show: Whereabouts?
     /// A part of the map somebody asked to see
     @Published var look: String?
     private let file = URL.documentsDirectory.appending(path: "journey.json")
@@ -164,11 +166,13 @@ final class Journey: ObservableObject {
                 append(location, newTrail: true)
             }
         }
+        // Going past in a car is not the same as being there
+        guard location.speed < 7 else { return }
         for place in Region.places where visited[place.id] == nil {
             if location.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)) < (place.reach ?? (place.category == .castle ? 140 : 90)) {
                 visited[place.id] = Date()
                 keep(place)
-                arrived = place
+                if place.isNear { tell("You're at \(place.name)") } else { arrived = place }
                 if following == place.id { following = nil }
                 light()
                 save()

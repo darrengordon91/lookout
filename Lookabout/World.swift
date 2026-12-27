@@ -11,7 +11,7 @@ struct Photo: Codable, Hashable, Identifiable {
 }
 
 /// Positions, introductions and photos from Wikipedia and Wikimedia Commons, with credit.
-/// Only the place is looked up. Where you are is never sent.
+/// To find what is near you it asks about a square of the map about 11 km across, never about the exact spot you are standing on.
 final class World: ObservableObject {
     struct Entry: Codable { var latitude: Double; var longitude: Double; var intro: String; var page: URL?; var photo: Photo? }
 
@@ -19,7 +19,11 @@ final class World: ObservableObject {
     @Published private(set) var galleries: [String: [Photo]] = [:]
     @Published private(set) var loading = false
     private let file = URL.documentsDirectory.appending(path: "world.json")
-    private struct Saved: Codable { var entries: [String: Entry]; var galleries: [String: [Photo]]; var articles: [String: [Page]]? }
+    private struct Saved: Codable { var entries: [String: Entry]; var galleries: [String: [Photo]]; var articles: [String: [Page]]?; var squares: [String: [Near]]? }
+    /// What was found in each square of the map
+    private var squares: [String: [Near]] = [:]
+    private var asking: Set<String> = []
+    @Published private(set) var searching = false
     @Published private(set) var articles: [String: [Page]] = [:]
 
     init() {
@@ -27,8 +31,10 @@ final class World: ObservableObject {
             entries = saved.entries
             galleries = saved.galleries
             articles = saved.articles ?? [:]
+            squares = saved.squares ?? [:]
         }
         publishCastles()
+        publishNearby()
     }
 
     @MainActor func load() async {
@@ -54,6 +60,52 @@ final class World: ObservableObject {
             await loadGallery(place)
             for photo in photos(for: place).prefix(3) { _ = await PhotoStore.data(for: photo.url) }
         }
+    }
+
+    /// What Wikipedia knows about round here. Your square first, then the ones it touches on your side.
+    @MainActor func loadNearby(_ c: CLLocationCoordinate2D, wide: Bool = true) async {
+        guard Region.inScotland(c) else { return }
+        let y = (c.latitude * 10).rounded(), x = (c.longitude * 5).rounded()
+        let up = c.latitude * 10 > y ? 1.0 : -1, across = c.longitude * 5 > x ? 1.0 : -1
+        let steps: [(Double, Double)] = wide ? [(0, 0), (up, 0), (0, across), (up, across)] : [(0, 0)]
+        for (dy, dx) in steps {
+            await loadSquare(y + dy, x + dx)
+            if Task.isCancelled { return }
+        }
+    }
+
+    @MainActor private func loadSquare(_ y: Double, _ x: Double) async {
+        let key = "\(Int(y)),\(Int(x))"
+        guard squares[key] == nil, !asking.contains(key) else { return }
+        asking.insert(key)
+        searching = true
+        defer { asking.remove(key); searching = !asking.isEmpty }
+        // Its own task, so moving on doesn't throw away half an answer
+        let found = await Task { () -> ([Near], [String: Entry])? in
+            guard let all = try? await Wiki.near(CLLocationCoordinate2D(latitude: y / 10, longitude: x / 5)) else { return nil }
+            let known = Set(Region.known.compactMap(\.wiki))
+            let best = Array(all.filter { !known.contains($0.title) }.enumerated().sorted { ($0.element.worth, -$0.offset) > ($1.element.worth, -$1.offset) }.map(\.element).prefix(20))
+            if best.isEmpty { return ([], [:]) }
+            guard let pages = try? await Wiki.entries(for: best.map(\.title)) else { return nil }
+            return (best, pages)
+        }.value
+        guard let found else { return }
+        entries.merge(found.1) { old, _ in old }
+        squares[key] = found.0
+        publishNearby()
+        save()
+    }
+
+    private func publishNearby() {
+        let known = Region.known.map { MKMapPoint($0.coordinate) }
+        var seen: Set<String> = [], list: [Place] = []
+        for near in squares.values.flatMap({ $0 }) where seen.insert(near.title).inserted {
+            guard let entry = entries[near.title], let place = Place(near: near, entry: entry) else { continue }
+            let point = MKMapPoint(place.coordinate)
+            if known.contains(where: { $0.distance(to: point) < 130 }) { continue }
+            list.append(place)
+        }
+        Region.nearby = list.sorted { $0.id < $1.id }
     }
 
     private let finder = BeachFinder()
@@ -110,7 +162,7 @@ final class World: ObservableObject {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(Saved(entries: entries, galleries: galleries, articles: articles)) { try? data.write(to: file, options: .atomic) }
+        if let data = try? JSONEncoder().encode(Saved(entries: entries, galleries: galleries, articles: articles, squares: squares)) { try? data.write(to: file, options: .atomic) }
     }
 }
 
@@ -131,7 +183,7 @@ enum Wiki {
             let extmetadata: [String: Value]?
         }
         struct Page: Decodable {
-            let title: String; let index: Int?; let coordinates: [Point]?; let extract: String?
+            let title: String; let index: Int?; let description: String?; let coordinates: [Point]?; let extract: String?
             let pageimage: String?; let fullurl: URL?; let imageinfo: [Info]?
         }
         struct Query: Decodable { let normalized: [Move]?; let redirects: [Move]?; let pages: [Page]? }
@@ -146,7 +198,7 @@ enum Wiki {
         parts.queryItems = (["action": "query", "format": "json", "formatversion": "2"].merging(items) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.7 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.8 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await URLSession.shared.data(for: request)
         return try JSONDecoder().decode(Reply.self, from: data)
     }
@@ -176,6 +228,13 @@ enum Wiki {
             result[title] = World.Entry(latitude: point?.lat ?? 0, longitude: point?.lon ?? 0, intro: tidy(page.extract ?? ""), page: page.fullurl, photo: photo)
         }
         return result
+    }
+
+    /// Pages about places within 10 km of the middle of a square
+    static func near(_ c: CLLocationCoordinate2D) async throws -> [Near] {
+        let reply = try await ask("en.wikipedia.org", [
+            "prop": "description", "generator": "geosearch", "ggscoord": "\(c.latitude)|\(c.longitude)", "ggsradius": "10000", "ggslimit": "200", "ggsnamespace": "0"])
+        return (reply.query?.pages ?? []).sorted { ($0.index ?? 0) < ($1.index ?? 0) }.compactMap { Near(title: $0.title, line: $0.description ?? "") }
     }
 
     private static let details = ["prop": "imageinfo", "iiprop": "url|extmetadata|mime|size", "iiurlwidth": "1280", "iiextmetadatafilter": "Artist|LicenseShortName"]
@@ -255,7 +314,7 @@ enum PhotoStore {
         let file = folder.appending(path: name)
         if let data = try? Data(contentsOf: file) { return data }
         var request = URLRequest(url: url)
-        request.setValue("Lookabout/0.7 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lookabout/0.8 (https://hellayella.studio)", forHTTPHeaderField: "User-Agent")
         guard let (data, reply) = try? await URLSession.shared.data(for: request), (reply as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         try? data.write(to: file)
         return data

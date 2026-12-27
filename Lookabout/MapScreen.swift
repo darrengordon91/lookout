@@ -5,6 +5,7 @@ struct MapScreen: View {
     @EnvironmentObject private var location: LocationModel
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var world: World
+    @EnvironmentObject private var around: Around
     @StateObject private var driver = MapDriver()
     @State private var card: Place?
     @State private var open: Place?
@@ -63,11 +64,20 @@ struct MapScreen: View {
                 journey.look = nil
                 driver.frame(wanted.shapes.flatMap { $0 })
             }
+            .onChange(of: journey.show, initial: true) { _, spot in
+                guard let spot else { return }
+                journey.show = nil
+                placed = true
+                driver.follows = false
+                card = nil
+                // Let a change of adventure finish moving first
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { driver.fly(to: spot.coordinate, distance: 26_000) }
+            }
             .sensoryFeedback(.success, trigger: journey.visited.count)
             .sensoryFeedback(.impact(weight: .light), trigger: journey.cleared.count)
             .sensoryFeedback(.selection, trigger: area?.id)
             .fullScreenCover(item: $open) { PlacePages(place: $0) }
-            .sheet(isPresented: $searching) { SearchScreen(pick: goTo) { town in driver.follows = false; placed = true; card = nil; driver.fly(to: town, distance: 16_000) } }
+            .sheet(isPresented: $searching) { SearchScreen(pick: goTo) { name, town in around.look(at: name, town); journey.adventure = nil; journey.show = around.spot } }
             .sheet(isPresented: $spotting) { SpotScreen() }
             .sheet(item: $photo) { FindScreen(find: $0) }
             .fullScreenCover(isPresented: $showHorizon) { HorizonScreen() }
@@ -79,7 +89,15 @@ struct MapScreen: View {
     private var nextUp: Place? {
         if let target = journey.target { return target }
         guard let adventure, adventure.trip != nil else { return nil }
-        return adventure.places.first { journey.visited[$0.id] == nil }
+        return upNext(on: adventure)
+    }
+
+    /// In order for a day out. On a long road, the nearest one that you haven't gone past.
+    private func upNext(on adventure: Adventure) -> Place? {
+        let left = adventure.places.filter { journey.visited[$0.id] == nil }
+        guard adventure.id == "trip-road", let spot = around.spot, spot.here else { return left.first }
+        let near = left.sorted { spot.metres(to: $0.coordinate) < spot.metres(to: $1.coordinate) }
+        return near.first { around.isAhead($0.coordinate) } ?? near.first
     }
 
     private var pins: [Pin] {
@@ -141,6 +159,8 @@ struct MapScreen: View {
     private func arrive(at latest: CLLocation) {
         if !placed {
             placed = true
+            // A day out you left on at the other end of the country would hide everything here
+            if let adventure, adventure.trip != nil, (adventure.metres(from: latest) ?? 0) > 60_000 { journey.adventure = nil }
             if let adventure { frame(adventure) } else { nearby() }
         }
         driver.follow(latest)
@@ -177,6 +197,7 @@ struct MapScreen: View {
         height = metres
         let found = (metres > 95_000 ? nil : Areas.assynt.first { $0.contains(middle) }) ?? Areas.scotland.first { $0.contains(middle) }
         if found?.id != area?.id { withAnimation(.snappy) { area = found } }
+        if metres < 45_000, adventure == nil { Task { await world.loadNearby(middle, wide: false) } }
         if metres < 90_000, adventure == nil || adventure?.id == "shore" {
             Task { await world.loadBeaches(near: middle, metres: metres * 0.5) }
         }
@@ -249,8 +270,8 @@ struct MapScreen: View {
     /// The nearest one still to do, and what it clears
     @ViewBuilder private var nextBar: some View {
         let left = (adventure?.places ?? Region.places).filter { journey.visited[$0.id] == nil }
-        let from = location.location ?? centre.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
-        let next = adventure?.trip != nil ? left.first : from.flatMap { here in left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) } } ?? left.first
+        let from = (around.spot?.here == false ? around.spot.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) } : location.location) ?? centre.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+        let next = adventure?.trip != nil ? adventure.flatMap { upNext(on: $0) } : from.flatMap { here in left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) } } ?? left.first
         if let next {
             Button { goTo(next) } label: {
                 HStack(spacing: 14) {

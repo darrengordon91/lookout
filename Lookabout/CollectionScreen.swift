@@ -27,8 +27,8 @@ struct CollectionsScreen: View {
                                 cover(set.rawValue, done: set.finds.filter { journey.found[$0.id] != nil }.count, of: set.finds.count, url: set.finds.lazy.compactMap { world.photo(of: $0)?.url }.first)
                             }
                         }
-                        ForEach([Category.castle, .hill, .bird, .flower, .beach, .built, .rock, .wild].filter { item in Region.places.contains { $0.category == item } }) { item in
-                            let list = Region.places.filter { $0.category == item }
+                        ForEach([Category.castle, .hill, .bird, .flower, .beach, .built, .rock, .wild].filter { item in Region.known.contains { $0.category == item } }) { item in
+                            let list = Region.known.filter { $0.category == item }
                             NavigationLink { PlaceGrid(category: item) } label: {
                                 cover(item.rawValue, done: list.filter { journey.visited[$0.id] != nil }.count, of: list.count, url: list.lazy.compactMap { world.photos(for: $0).first?.url }.first)
                             }
@@ -360,7 +360,7 @@ struct PlaceGrid: View {
     private let columns = [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
 
     private var places: [Place] {
-        let list = Region.places.filter { $0.category == category }
+        let list = Region.known.filter { $0.category == category }
         guard let here = location.location else { return list.sorted { ($0.number ?? 999) < ($1.number ?? 999) } }
         func far(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.latitude, longitude: p.longitude)) }
         return list.sorted { far($0) < far($1) }
@@ -415,7 +415,7 @@ struct CreditsScreen: View {
                 Text("Mountain shapes: Terrain Tiles on AWS. Europe terrain data produced using Copernicus data and information funded by the European Union, EU-DEM layers. United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved.")
                 Text("Area outlines: contains National Statistics and Ordnance Survey data © Crown copyright and database right. The lines between areas inside Assynt and round Peebles are ours, to make it easier to explore. They are not official.")
                 Text("Beaches and town names come from Apple Maps, which is told which part of the map is on screen.")
-                Text("Your visits, finds, photos, drawings and location stay on this phone.")
+                Text("Your visits, finds, photos and drawings stay on this phone. To find what is near you, the app asks Apple for the town and Wikipedia about a square of the map 11 km across. It never sends your exact spot.")
             }
             .font(.scaled(18)).lineSpacing(5).padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }

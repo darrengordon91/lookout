@@ -288,11 +288,11 @@ struct GameMap: UIViewRepresentable {
         }
 
         #if DEBUG
-        /// Pretend to be somewhere, to try the map out in the simulator
+        /// Pretend to be somewhere, to try the map out in the simulator. From high up, you are in a car going south.
         @objc func pretend(_ press: UILongPressGestureRecognizer) {
             guard press.state == .began, let map = press.view as? MKMapView else { return }
             let spot = map.convert(press.location(in: map), toCoordinateFrom: map)
-            NotificationCenter.default.post(name: .init("pretend"), object: CLLocation(coordinate: spot, altitude: 100, horizontalAccuracy: 5, verticalAccuracy: 5, course: 0, speed: 1, timestamp: Date()))
+            NotificationCenter.default.post(name: .init("pretend"), object: CLLocation(coordinate: spot, altitude: 100, horizontalAccuracy: 5, verticalAccuracy: 5, course: 160, speed: map.camera.centerCoordinateDistance > 60_000 ? 25 : 1, timestamp: Date()))
         }
         #endif
     }

@@ -224,7 +224,7 @@ struct TellScreen: View {
         if let leads = Leads.all[place.id] { return leads.compactMap { lead in lead.place.map { ($0, lead.why) } } }
         let here = CLLocation(latitude: place.latitude, longitude: place.longitude)
         func far(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.latitude, longitude: p.longitude)) }
-        return Region.places.filter { $0.category == .castle && $0.id != place.id && journey.visited[$0.id] == nil }.sorted { far($0) < far($1) }.prefix(2)
+        return Region.known.filter { $0.category == .castle && $0.id != place.id && journey.visited[$0.id] == nil }.sorted { far($0) < far($1) }.prefix(2)
             .map { ($0, "\(Int((far($0) / 1000).rounded())) km from here") }
     }
 
