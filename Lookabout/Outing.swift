@@ -51,6 +51,8 @@ struct PartyRow: View {
 struct SearchScreen: View {
     let pick: (Place) -> Void
     let town: (String, CLLocationCoordinate2D) -> Void
+    /// Choosing where to go, rather than looking something up
+    var going = false
     @EnvironmentObject private var journey: Journey
     @EnvironmentObject private var world: World
     @EnvironmentObject private var location: LocationModel
@@ -73,7 +75,7 @@ struct SearchScreen: View {
             HStack(spacing: 10) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Paper.quiet)
-                    TextField("Town, castle, beach", text: $words).focused($typing).submitLabel(.search).autocorrectionDisabled()
+                    TextField(going ? "Where are you going?" : "Town, castle, beach", text: $words).focused($typing).submitLabel(.search).autocorrectionDisabled()
                     if !words.isEmpty { Button { words = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Paper.quiet) }.accessibilityLabel("Clear") }
                 }
                 .font(.title3).padding(.horizontal, 16).frame(minHeight: 52).background(Paper.mist, in: Capsule())
@@ -85,7 +87,7 @@ struct SearchScreen: View {
                     if words.count < 2 {
                         let saved = journey.saved.compactMap { id in Region.places.first { $0.id == id } }
                         if saved.isEmpty {
-                            Text("Type any town in Scotland to see what's round it. Or find a place and save it for later.").font(.title3).foregroundStyle(Paper.quiet).padding(.vertical, 10)
+                            Text(going ? "Type a town or a place, and it finds things worth stopping for on your road." : "Type any town in Scotland to see what's round it. Or find a place and save it for later.").font(.title3).foregroundStyle(Paper.quiet).padding(.vertical, 10)
                         } else {
                             Heading("Saved").padding(.vertical, 8)
                             ForEach(saved) { row($0) }
@@ -101,7 +103,7 @@ struct SearchScreen: View {
                                     Image(systemName: "signpost.right").font(.title3).frame(width: 60, height: 60).background(Paper.gorse, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.name ?? "Here").font(.headline)
-                                        Text("See what's round here").font(.subheadline).foregroundStyle(Paper.quiet)
+                                        Text(going ? "Find stops on the way" : "See what's round here").font(.subheadline).foregroundStyle(Paper.quiet)
                                     }
                                     Spacer(minLength: 0)
                                 }

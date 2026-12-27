@@ -56,11 +56,12 @@ struct StoriesRow: View {
     private var list: [(place: Place, line: String, far: Double?)] {
         let all = Hooks.all.compactMap { id, line in Region.local.first { $0.id == id }.map { (place: $0, line: line, far: around.spot?.metres(to: $0.coordinate)) } }
         guard around.spot != nil else { return ["calda", "riverness", "merlin", "clava", "kylesku", "carrbridge", "rhymer", "bonecaves", "leap", "polishmap"].compactMap { id in all.first { $0.place.id == id } } }
-        return Array(all.sorted { ($0.far ?? 0) < ($1.far ?? 0) }.prefix(10))
+        return Array(all.filter { ($0.far ?? 0) < 70_000 }.sorted { ($0.far ?? 0) < ($1.far ?? 0) }.prefix(10))
     }
 
     var body: some View {
         let list = list
+        if !list.isEmpty {
         VStack(alignment: .leading, spacing: 14) {
             Heading((list.first?.far ?? .infinity) < 25_000 ? "Stories from round here" : around.spot == nil ? "Stories" : "The nearest stories")
             ScrollView(.horizontal, showsIndicators: false) {
@@ -71,6 +72,7 @@ struct StoriesRow: View {
             .scrollClipDisabled()
         }
         .fullScreenCover(item: $open, onDismiss: { if let next = after { after = nil; open = next } }) { place in TellScreen(place: place, pages: place.story) { after = $0 } }
+        }
     }
 
     private func card(_ place: Place, _ line: String, _ far: Double?) -> some View {

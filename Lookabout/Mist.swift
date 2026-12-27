@@ -88,6 +88,7 @@ extension Place {
         case .castle: 5000
         case .bird, .flower: 4000
         case .built where symbol == "light.beacon.max": 9000
+        case _ where symbol == "mountain.2": 8000
         default: 3000
         }
     }

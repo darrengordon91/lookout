@@ -24,6 +24,8 @@ final class World: ObservableObject {
     private var squares: [String: [Near]] = [:]
     private var asking: Set<String> = []
     @Published private(set) var searching = false
+    /// How many places have been found so far
+    @Published private(set) var known = 0
     @Published private(set) var articles: [String: [Page]] = [:]
 
     init() {
@@ -106,6 +108,7 @@ final class World: ObservableObject {
             list.append(place)
         }
         Region.nearby = list.sorted { $0.id < $1.id }
+        self.known = list.count
     }
 
     private let finder = BeachFinder()

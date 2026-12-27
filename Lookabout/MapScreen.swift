@@ -71,7 +71,7 @@ struct MapScreen: View {
                 driver.follows = false
                 card = nil
                 // Let a change of adventure finish moving first
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { driver.fly(to: spot.coordinate, distance: 26_000) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if around.route.isEmpty { driver.fly(to: spot.coordinate, distance: 26_000) } else { driver.frame(around.route) } }
             }
             .sensoryFeedback(.success, trigger: journey.visited.count)
             .sensoryFeedback(.impact(weight: .light), trigger: journey.cleared.count)
@@ -88,28 +88,28 @@ struct MapScreen: View {
     /// The next one on the day out you picked, or the one you asked to be led to
     private var nextUp: Place? {
         if let target = journey.target { return target }
-        guard let adventure, adventure.trip != nil else { return nil }
+        guard let adventure else { return around.stops.first }
+        guard adventure.trip != nil else { return nil }
         return upNext(on: adventure)
     }
 
-    /// In order for a day out. On a long road, the nearest one that you haven't gone past.
     private func upNext(on adventure: Adventure) -> Place? {
         let left = adventure.places.filter { journey.visited[$0.id] == nil }
-        guard adventure.id == "trip-road", let spot = around.spot, spot.here else { return left.first }
-        let near = left.sorted { spot.metres(to: $0.coordinate) < spot.metres(to: $1.coordinate) }
-        return near.first { around.isAhead($0.coordinate) } ?? near.first
+        return left.first
     }
 
     private var pins: [Pin] {
         let today = adventure
-        let wanted = Set(today?.places.map(\.id) ?? [])
+        let wanted = Set((today?.places ?? around.stops).map(\.id))
+        let order = today == nil ? around.stops.map(\.id) : today?.trip?.stops ?? []
+        let up = nextUp?.id
         var list = Region.places.compactMap { place -> Pin? in
             let saved = journey.saved.contains(place.id), visited = journey.visited[place.id] != nil
             if today != nil, !wanted.contains(place.id), !saved { return nil }
             return Pin(id: place.id, name: place.name, symbol: place.symbol, latitude: place.latitude, longitude: place.longitude,
                        kind: Hills.find(place.id) == nil ? .place : .hill, visited: visited, saved: saved,
                        hidden: journey.misty && !visited && !journey.isClear(place.coordinate), wanted: wanted.contains(place.id) || card?.id == place.id || journey.following == place.id,
-                       next: place.id == nextUp?.id, stop: (today?.trip?.stops.firstIndex(of: place.id)).map { $0 + 1 })
+                       next: place.id == up, stop: order.firstIndex(of: place.id).map { $0 + 1 })
         }
         list += Areas.all.map { Pin(id: "area-" + $0.id, name: $0.name, symbol: "", latitude: $0.label.latitude, longitude: $0.label.longitude, kind: .area(level: $0.level)) }
         list += journey.foundAt.compactMap { id, spot in
@@ -179,7 +179,7 @@ struct MapScreen: View {
 
     /// The day you picked. If you are near some of it, those come first.
     private func frame(_ adventure: Adventure) {
-        var places = adventure.places
+        let places = adventure.places
         if let here = location.location {
             func away(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.latitude, longitude: p.longitude)) }
             let close = places.filter { away($0) < 60_000 }.sorted { away($0) < away($1) }.prefix(6)
@@ -187,7 +187,7 @@ struct MapScreen: View {
             // None near enough for today, so show them from here rather than nothing
             if adventure.id == "shore" { nearby(); return }
         }
-        if places.isEmpty { places = Region.assynt }
+        if places.isEmpty { nearby(); return }
         driver.frame(places.map(\.coordinate))
     }
 
@@ -271,7 +271,7 @@ struct MapScreen: View {
     @ViewBuilder private var nextBar: some View {
         let left = (adventure?.places ?? Region.places).filter { journey.visited[$0.id] == nil }
         let from = (around.spot?.here == false ? around.spot.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) } : location.location) ?? centre.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
-        let next = adventure?.trip != nil ? adventure.flatMap { upNext(on: $0) } : from.flatMap { here in left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) } } ?? left.first
+        let next = adventure?.trip != nil ? adventure.flatMap { upNext(on: $0) } : adventure == nil && !around.stops.isEmpty ? around.stops.first : from.flatMap { here in left.min { here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude)) } } ?? left.first
         if let next {
             Button { goTo(next) } label: {
                 HStack(spacing: 14) {

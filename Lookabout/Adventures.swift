@@ -25,11 +25,13 @@ struct Adventure: Identifiable, Hashable {
     var places: [Place] {
         if let trip { return trip.stops.compactMap { stop in Region.places.first { $0.id == stop } } }
         return switch id {
-        case "castles": Region.known.filter { $0.category == .castle }
-        case "mountains": Region.assynt.filter { $0.category == .hill }.sorted { (Hills.find($0.id)?.height ?? 0) > (Hills.find($1.id)?.height ?? 0) }
-        case "shore": stops + Region.known.filter { $0.category == .beach }
-        case "birds": stops + Region.known.filter { $0.category == .bird }
-        case "flowers": stops + Region.known.filter { $0.category == .flower }
+        case "castles": Region.places.filter { $0.category == .castle }
+        case "mountains": Region.known.filter { $0.category == .hill }.sorted { (Hills.find($0.id)?.height ?? 0) > (Hills.find($1.id)?.height ?? 0) } + Region.nearby.filter { $0.symbol == "mountain.2" }
+        case "past": stops + Region.nearby.filter { $0.category == .built }
+        case "woods": stops + Region.nearby.filter { $0.symbol == "leaf" }
+        case "shore": stops + Region.places.filter { $0.category == .beach }
+        case "birds": stops + Region.places.filter { $0.category == .bird }
+        case "flowers": stops + Region.places.filter { $0.category == .flower }
         default: stops
         }
     }
@@ -47,7 +49,7 @@ enum Adventures {
                   intro: "Sixty-four castles, all over Scotland. Each one lights up five kilometres of your map. Look for the toilet.",
                   symbol: "crown", cover: "castle-Eilean Donan", sets: [.castle]),
         Adventure(id: "mountains", title: "Munros and mountains", short: "Mountains", line: "A long walk up, and the whole world at the top.",
-                  intro: "Seven mountains around Assynt. Two are Munros. Stand on top and ten kilometres of map clears at once.",
+                  intro: "The nearest ones come first. Stand on top and the map clears for miles. Seven of them you can turn round in 3D before you go.",
                   symbol: "mountain.2", cover: "Suilven", sets: []),
         Adventure(id: "shore", title: "Beaches and rock pools", short: "Beaches", line: "Low tide, a bucket and nothing else to do.",
                   intro: "Move the map along any coast and its beaches appear. Nine small things to find on the sand.",
@@ -68,7 +70,7 @@ enum Adventures {
                   intro: "Places where something happened. Each one has a story to hear while you stand in it.",
                   symbol: "figure.walk", cover: "calda", sets: []),
         Adventure(id: "rocks", title: "Three billion years", short: "Rocks", line: "The oldest rock in Britain, and the arguments about it.",
-                  intro: "The oldest rock in Britain is here, and you can put your hand on it. Collect all eleven.",
+                  intro: "The oldest rock in Britain is in the far north-west, and you can put your hand on it. There are eleven to collect.",
                   symbol: "square.3.layers.3d", cover: "split", sets: [.rock])
     ]
 
@@ -99,11 +101,12 @@ struct AdventuresScreen: View {
     @State private var place: Place?
     @State private var searching = false
     @State private var chosen: Place?
+    @State private var choosing = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                SpotHeader { searching = true }.padding(.horizontal, 4).padding(.top, 16)
+                SpotHeader(search: { searching = true }, choose: { choosing = true }).padding(.horizontal, 4).padding(.top, 16)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Party.allCases) { party in
@@ -118,11 +121,12 @@ struct AdventuresScreen: View {
                     .padding(.horizontal, 4)
                 }
                 .scrollClipDisabled()
-                if around.travelling != nil, around.spot?.here == true { AroundRow { place = $0 }.padding(.horizontal, 4).padding(.vertical, 8) }
-                OutingsRow { open = $0 }
+                if around.going != nil { AroundRow(onTheWay: true) { place = $0 }.padding(.horizontal, 4).padding(.vertical, 8) }
+                if around.travelling != nil, around.spot?.here == true, around.going == nil { AroundRow { place = $0 }.padding(.horizontal, 4).padding(.vertical, 8) }
+                if around.spot != nil { OutingsRow { open = $0 } }
                 if around.travelling == nil || around.spot?.here != true { AroundRow { place = $0 }.padding(.horizontal, 4).padding(.top, 14) }
                 StoriesRow().padding(.horizontal, 4).padding(.top, 18)
-                OutingsRow(far: true) { open = $0 }
+                if around.spot != nil { OutingsRow(far: true) { open = $0 } }
                 TodayRow().padding(.horizontal, 4).padding(.vertical, 18)
                 Text("Or pick a kind of day").font(.scaled(30, .bold)).padding(.horizontal, 4).padding(.top, 6)
                 ForEach(Array(Adventures.all(for: journey.party).enumerated()), id: \.element.id) { index, item in
@@ -134,11 +138,12 @@ struct AdventuresScreen: View {
         .background(.white)
         .fullScreenCover(item: $open) { AdventurePage(adventure: $0) }
         .fullScreenCover(item: $place) { PlacePages(place: $0) }
+        .sheet(isPresented: $choosing) { SearchScreen(pick: { around.go(to: $0.name, $0.coordinate) }, town: { name, c in withAnimation(.snappy) { around.go(to: name, c) } }, going: true) }
         .sheet(isPresented: $searching, onDismiss: { if let next = chosen { chosen = nil; place = next } }) { SearchScreen(pick: { chosen = $0 }) { name, c in withAnimation(.snappy) { around.look(at: name, c) } } }
     }
 
     private func card(_ item: Adventure, big: Bool) -> some View {
-        let places = item.places
+        let places = item.places.filter { !$0.isNear }
         let byPlace = item.sets.isEmpty || item.id == "castles"
         let total = byPlace ? places.count : item.finds.count
         let done = byPlace ? places.filter { journey.visited[$0.id] != nil }.count : item.finds.filter { journey.found[$0.id] != nil }.count
@@ -182,9 +187,9 @@ struct AdventurePage: View {
     @State private var landed: Place?
 
     private var stops: [Place] {
-        guard adventure.id != "mountains", adventure.trip == nil, let spot = around.spot else { return adventure.places }
+        guard adventure.trip == nil, let spot = around.spot else { return adventure.places }
         func far(_ p: Place) -> Double { spot.metres(to: p.coordinate) }
-        return adventure.places.sorted { far($0) < far($1) }
+        return Array(adventure.places.sorted { far($0) < far($1) }.prefix(40))
     }
 
     var body: some View {
@@ -264,7 +269,7 @@ struct AdventurePage: View {
     private var munros: some View {
         VStack(alignment: .leading, spacing: 12) {
             Heading("What's a Munro?")
-            Text("A Scottish mountain over 3,000 feet, or 914 metres. Assynt has two. Corbetts come next, from 762 metres, then Grahams, from 610. Suilven is only a Graham. Nobody who has seen it thinks that matters.")
+            Text("A Scottish mountain over 3,000 feet, or 914 metres. There are 282 of them. Corbetts come next, from 762 metres, then Grahams, from 610. Some of the best to look at are the small ones.")
                 .font(.scaled(19)).lineSpacing(6)
         }
         .padding(20).padding(.vertical, 24)

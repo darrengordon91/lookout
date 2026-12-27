@@ -1,4 +1,5 @@
 import CoreLocation
+import MapKit
 import SwiftUI
 
 /// The part of the country the app is thinking about: where you are, or somewhere you looked up.
@@ -17,6 +18,13 @@ final class Around: ObservableObject {
     @Published private(set) var spot: Whereabouts?
     /// Which way you are travelling, while you are in a car or on a train
     @Published private(set) var travelling: Double?
+    /// Where you said you are off to
+    @Published private(set) var going: Whereabouts?
+    /// The road there, a point about every 2 km
+    @Published private(set) var route: [CLLocationCoordinate2D] = []
+    /// The best of what is along it, in the order you'll reach them
+    @Published private(set) var stops: [Place] = []
+    private var planning = false
     private var latest: CLLocation?
     private var asked: CLLocation?
     private let geocoder = CLGeocoder()
@@ -32,6 +40,73 @@ final class Around: ObservableObject {
         guard spot?.here ?? true else { return }
         if let asked, asked.distance(from: location) < 1800 { return }
         settle(location)
+        if let going, going.metres(to: location.coordinate) < 2500 { stopGoing() } else if going != nil, offRoad(location.coordinate) { Task { await plan() } }
+    }
+
+    // MARK: Going somewhere
+
+    func go(to name: String, _ c: CLLocationCoordinate2D) {
+        going = Whereabouts(name: name, latitude: c.latitude, longitude: c.longitude, here: false)
+        route = []
+        stops = []
+        Task { await plan() }
+    }
+
+    func stopGoing() { going = nil; route = []; stops = [] }
+
+    private func offRoad(_ c: CLLocationCoordinate2D) -> Bool {
+        guard !route.isEmpty else { return true }
+        let here = MKMapPoint(c)
+        return !route.contains { MKMapPoint($0).distance(to: here) < 8000 }
+    }
+
+    @MainActor private func plan() async {
+        guard let going, let spot, !planning else { return }
+        planning = true
+        defer { planning = false }
+        let start = CLLocationCoordinate2D(latitude: (spot.latitude * 100).rounded() / 100, longitude: (spot.longitude * 100).rounded() / 100)
+        let ask = MKDirections.Request()
+        ask.source = MKMapItem(placemark: MKPlacemark(coordinate: start))
+        ask.destination = MKMapItem(placemark: MKPlacemark(coordinate: going.coordinate))
+        ask.transportType = .automobile
+        var line = [MKMapPoint(start), MKMapPoint(going.coordinate)]
+        if let road = try? await MKDirections(request: ask).calculate().routes.first?.polyline {
+            line = Array(UnsafeBufferPointer(start: road.points(), count: road.pointCount))
+        }
+        guard self.going == going else { return }
+        var points: [CLLocationCoordinate2D] = []
+        for (a, b) in zip(line, line.dropFirst()) {
+            let pieces = max(1, Int(a.distance(to: b) / 2000))
+            for i in 0..<pieces {
+                let t = Double(i) / Double(pieces), p = MKMapPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+                if let last = points.last, MKMapPoint(last).distance(to: p) < 1800 { continue }
+                points.append(p.coordinate)
+            }
+        }
+        points.append(going.coordinate)
+        route = points
+    }
+
+    /// The best place in each stretch of the road ahead, close enough to turn off for
+    func pickStops(from places: [Place], done: Set<String>) {
+        guard let spot, route.count > 1 else { if !stops.isEmpty { stops = [] }; return }
+        let road = route.map(MKMapPoint.init), scale = MKMetersPerMapPointAtLatitude(spot.latitude)
+        func closest(_ p: MKMapPoint) -> (index: Int, metres: Double) {
+            var best = (index: 0, metres: Double.infinity)
+            for (i, q) in road.enumerated() { let d = hypot(q.x - p.x, q.y - p.y) * scale; if d < best.metres { best = (i, d) } }
+            return best
+        }
+        let from = closest(MKMapPoint(spot.coordinate)).index
+        let stretch = max(5, (road.count - from) / 14 + 1)
+        var best: [Int: (place: Place, index: Int, score: Double)] = [:]
+        for place in places where !done.contains(place.id) {
+            let near = closest(MKMapPoint(place.coordinate))
+            guard near.metres < 6000, near.index > from || near.index == road.count - 1 else { continue }
+            let score = place.worth - near.metres / 5000, slot = (near.index - from) / stretch
+            if score > best[slot]?.score ?? -1 { best[slot] = (place, near.index, score) }
+        }
+        let picked = best.values.sorted { $0.index < $1.index }.map(\.place)
+        if picked.map(\.id) != stops.map(\.id) { stops = picked }
     }
 
     /// Somewhere else, to see what is there before you go
@@ -148,6 +223,7 @@ extension Place {
 /// Where you are, in the words you'd use, with a way to look somewhere else.
 struct SpotHeader: View {
     let search: () -> Void
+    let choose: () -> Void
     @EnvironmentObject private var around: Around
     @EnvironmentObject private var location: LocationModel
 
@@ -166,8 +242,19 @@ struct SpotHeader: View {
                 Button(action: search) { Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .semibold)).foregroundStyle(.black).frame(width: 52, height: 52).background(Paper.mist, in: Circle()) }
                     .buttonStyle(.plain).accessibilityLabel("Look up a town or a place")
             }
+            if around.spot != nil {
+                if let going = around.going {
+                    HStack(spacing: 0) {
+                        Button(action: choose) { Label("Going to \(going.name)", systemImage: "road.lanes").font(.headline).lineLimit(1).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.leading, 18).contentShape(Rectangle()) }.buttonStyle(.plain)
+                        Button { withAnimation(.snappy) { around.stopGoing() } } label: { Image(systemName: "xmark").font(.headline).frame(width: 52, height: 50).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Not going there now")
+                    }
+                    .foregroundStyle(.black).background(Paper.gorse, in: Capsule())
+                } else {
+                    Button(action: choose) { Label("Where are you going?", systemImage: "road.lanes").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.horizontal, 18).background(Paper.mist, in: Capsule()).contentShape(Capsule()) }.buttonStyle(.plain)
+                }
+            }
             if around.spot?.here == false {
-                Button { withAnimation(.snappy) { around.comeBack() } } label: { Label(location.location == nil ? "Clear" : "Back to where I am", systemImage: "location.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.black).padding(.horizontal, 16).frame(minHeight: 44).background(Paper.gorse, in: Capsule()) }
+                Button { withAnimation(.snappy) { around.comeBack() } } label: { Label(location.location == nil ? "Clear" : "Back to where I am", systemImage: "location.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.black).padding(.horizontal, 16).frame(minHeight: 44).background(.white, in: Capsule()).overlay(Capsule().stroke(.black, lineWidth: 1.5)) }
                     .buttonStyle(.plain)
             } else if around.spot == nil {
                 HStack(spacing: 10) {
@@ -183,6 +270,8 @@ struct SpotHeader: View {
 
 /// Places in front of you while you are on the move, or round about when you are not.
 struct AroundRow: View {
+    /// What is along the road, rather than what is near
+    var onTheWay = false
     let open: (Place) -> Void
     @EnvironmentObject private var around: Around
     @EnvironmentObject private var world: World
@@ -191,7 +280,11 @@ struct AroundRow: View {
     private var moving: Bool { around.travelling != nil && around.spot?.here == true }
 
     private var list: [Place] {
-        guard let spot = around.spot else { return Region.road }
+        if onTheWay { return around.stops }
+        // Nowhere to start from, so a few of the best from all over
+        guard let spot = around.spot else {
+            return ["castle-Eilean Donan", "clava", "castle-Edinburgh Castle", "riverness", "castle-Dunnottar Castle", "siccar", "castle-Stirling Castle", "corrieshalloch", "forthbridge", "castle-Culzean Castle"].compactMap { id in Region.known.first { $0.id == id } }
+        }
         let reach = moving ? 60_000.0 : 25_000.0
         let near = Region.places.map { (place: $0, far: spot.metres(to: $0.coordinate)) }.filter { $0.far < reach && (!moving || $0.far > 700 && around.isAhead($0.place.coordinate)) }
         // Going past, a good story twenty miles on beats the next hill
@@ -205,14 +298,14 @@ struct AroundRow: View {
         let list = list
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Heading(around.spot == nil ? "Worth stopping for" : moving ? "Coming up" : "Round here")
+                Heading(onTheWay ? "On the way to \(around.going?.name ?? "there")" : around.spot == nil ? "All over Scotland" : moving ? "Coming up" : "Round here")
                 Spacer()
                 if around.spot != nil, !list.isEmpty {
                     Button { journey.adventure = nil; journey.show = around.spot; journey.tab = .map } label: { Label("Map", systemImage: "map").font(.headline).foregroundStyle(.black).frame(minHeight: 44) }.buttonStyle(.plain)
                 }
             }
             if list.isEmpty {
-                Text(world.searching ? "Finding out what's here." : "Nothing we know about yet. It looks up more when you have signal.").font(.title3).foregroundStyle(Paper.quiet)
+                Text(world.searching || (onTheWay && around.route.isEmpty) ? "Having a look." : "Nothing we know about yet. It looks up more when you have signal.").font(.title3).foregroundStyle(Paper.quiet)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 12) { ForEach(list) { place in Button { open(place) } label: { card(place) }.buttonStyle(.plain) } }

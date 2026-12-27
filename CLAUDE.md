@@ -1,6 +1,6 @@
 # Lookabout (working title)
 
-Native iPhone app, SwiftUI + ARKit + RealityKit + MapKit. iOS 17+, no packages. A real-life adventure game map: pick the kind of day you want, go to real places, collect what you find. First regions we wrote up: Assynt, the Scottish Borders, and the road between them. Everywhere else in Scotland works from what is looked up. Castles cover all of Scotland.
+Native iPhone app, SwiftUI + ARKit + RealityKit + MapKit. iOS 17+, no packages. A real-life adventure game map: pick the kind of day you want, go to real places, collect what you find. First regions we wrote up: Assynt, the Scottish Borders, and the road between them. Everywhere else in Scotland works from what is looked up. **The app is for whoever is holding it.** Never build in one person's home, route or trip: it goes by where they are and where they say they are going. Castles cover all of Scotland.
 
 ## How it ships
 Run `./ship.sh` on the Mac. It pulls `main`, builds, and uploads to TestFlight (internal testers only) with the Apple account signed in to Xcode. `main` must always compile. If a change could not be compiled first, say so.
@@ -12,7 +12,8 @@ This repository is public. Never commit keys, passwords, personal details or any
 - **Around** (`Around.swift`): the one idea of where we are talking about. It follows the phone in steps of about 2 km, or stays on a town somebody looked up. Today, the stories and "round here" all sort by it. Never default to one region.
   - On the move, "Coming up" shows what is ahead. Going past in a car never counts as a visit.
   - `World.loadNearby` asks Wikipedia about a square about 11 km across, never the exact spot. `Near` decides what is worth showing. These are `Region.nearby`, and do not count in the collection (`Region.known` does).
-- **Road** (`Road.swift`): stops between Assynt and the Forth, and the day out "Stop the car", which you can join anywhere.
+  - "Where are you going?" (`Around.go`) asks Apple for the road, looks up the squares along it, and picks the best stop in each stretch (`pickStops`).
+- **Road** (`Road.swift`): places written up in the Highlands and Perthshire.
 - **Today** is the front door (`Outings.swift`): days out with stops in order, nearest first. A day out is an `Adventure` with a `Trip`. Its stops are numbered on the map. Families first.
 - **Log** (`LogScreen.swift`): one entry per day, made from visits, finds, notes and steps. It stores nothing of its own.
 - **Stories shelf** (`StoriesRow.swift`): one line per story, opening straight into it. Also holds `ThrustView` and `DotsView`, the moving illustrations.

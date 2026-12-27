@@ -1,6 +1,6 @@
 import Foundation
 
-// The road between Assynt and the Forth, by Ullapool, Inverness and the A9.
+// Places we have written up in the Highlands and Perthshire, and down to the Forth.
 // Same rules: a source for everything, legends marked.
 
 extension Region {
